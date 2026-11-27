@@ -150,7 +150,7 @@ export function formatInr(value: number): string {
 }
 
 export function formatTenure(days: number): string {
-  if (days < 30) return `${days} days`;
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'}`;
   if (days < 365) {
     const months = Math.round(days / 30);
     return `${months} month${months > 1 ? 's' : ''}`;

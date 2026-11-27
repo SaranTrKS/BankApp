@@ -37,11 +37,6 @@
   color: #fff;
 }
 
-.slider-label {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
 .amount-line {
   font-size: 0.85rem;
   color: var(--text-muted);
@@ -58,11 +53,6 @@
   font-style: italic;
 }
 
-.slider {
-  width: 100%;
-  accent-color: var(--primary);
-}
-
 .fixed-tenure {
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -71,6 +61,12 @@
 .rate-line {
   font-size: 0.85rem;
   color: var(--primary-dark);
+}
+
+.ladder-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-style: italic;
 }
 
 .maturity {

@@ -1,5 +1,4 @@
 import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../auth/auth.service';
 import { buildSchemeGrowthSeries, formatInr, formatTenure, schemeRate } from '../calculators';
 import { ChartLine } from '../chart-line/chart-line';
@@ -9,7 +8,7 @@ import { CustomerType, DepositScheme } from '../models';
 @Component({
   selector: 'app-scheme-card',
   standalone: true,
-  imports: [FormsModule, ChartLine],
+  imports: [ChartLine],
   templateUrl: './scheme-card.html',
   styleUrl: './scheme-card.scss',
 })
@@ -33,7 +32,7 @@ export class SchemeCard implements OnInit {
 
   customerType = signal<CustomerType>('normal');
 
-  // used by FD_LADDER (still a slider = tenure in days)
+  // FD_LADDER: fixed at the scheme's longest period (10 years) — the chart shows every period up to it.
   tenureDays = signal(0);
 
   // the global amount, clamped into this scheme's own valid range
@@ -48,7 +47,7 @@ export class SchemeCard implements OnInit {
   ngOnInit(): void {
     this.isLadder = this.scheme.calcType === 'FD_LADDER';
     if (this.isLadder) {
-      this.tenureDays.set(365);
+      this.tenureDays.set(this.scheme.maxTenureDays ?? 3650);
     }
   }
 

@@ -37,23 +37,12 @@
     }
   </div>
 
-  @if (isLadder) {
-    <label class="slider-label">
-      Tenure: <strong>{{ formatTenure(tenureDays()) }}</strong>
-    </label>
-    <input
-      type="range"
-      class="slider"
-      [min]="scheme.minTenureDays"
-      [max]="scheme.maxTenureDays"
-      [ngModel]="tenureDays()"
-      (ngModelChange)="tenureDays.set($event)"
-    />
-  } @else {
-    <div class="fixed-tenure">Tenure: {{ formatTenure(currentTenureDays()) }}</div>
-  }
+  <div class="fixed-tenure">Tenure: {{ formatTenure(currentTenureDays()) }}</div>
 
   <div class="rate-line">Rate: <strong>{{ currentRate() }}% p.a.</strong></div>
+  @if (isLadder) {
+    <div class="ladder-note">The rate depends on the period — point at the chart to see the value at any time up to 10 years.</div>
+  }
 
   <app-chart-line [points]="growthPoints() ?? []"></app-chart-line>
 
