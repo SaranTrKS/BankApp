@@ -44,6 +44,10 @@ class User(Base):
     # (enforced in main.py and by a partial unique index — see database.py).
     mobile_verified = Column(Boolean, nullable=False, default=False)
     pending_branch_code = Column(Integer, nullable=True)
+    # Set when a customer moves to another branch (PATCH /auth/me/branch), so the new
+    # branch manager can see where they came from.
+    previous_branch_code = Column(Integer, nullable=True)
+    branch_changed_at = Column(DateTime, nullable=True)
     role = Column(String(20), nullable=False, default="customer")  # "customer" | "manager" | "super_manager"
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -53,6 +57,10 @@ class User(Base):
     @property
     def branch_name(self) -> str | None:
         return branches.branch_name(self.branch_code)
+
+    @property
+    def previous_branch_name(self) -> str | None:
+        return branches.branch_name(self.previous_branch_code)
 
 
 class LoanApplication(Base):

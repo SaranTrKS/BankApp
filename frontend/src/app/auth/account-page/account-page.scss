@@ -118,6 +118,25 @@ code {
   font-size: 0.82rem;
 }
 
+.banner--success {
+  background: #e8f5e9;
+  color: var(--primary-dark);
+}
+
+.my-branch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+
+.btn--small {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+}
+
 .banner--error {
   background: #fdecea;
   color: #b3261e;

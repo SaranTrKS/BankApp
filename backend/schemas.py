@@ -17,6 +17,17 @@ class UserOut(BaseModel):
     branch_code: int | None
     branch_name: str | None
     mobile_verified: bool = False
+    previous_branch_name: str | None = None
+    branch_changed_at: datetime | None = None
+
+
+class BranchChangeRequest(BaseModel):
+    branch_code: int
+
+
+class BranchChangeResult(UserOut):
+    # Kiosk call-back requests that moved with the customer (matched on their verified mobile).
+    moved_callback_requests: int = 0
 
 
 class BranchOut(BaseModel):
@@ -168,6 +179,8 @@ class CustomerSummary(BaseModel):
     branch_name: str | None
     loan_applications: list[CustomerLoanApplicationSummary]
     deposit_applications: list[CustomerDepositApplicationSummary]
+    previous_branch_name: str | None = None
+    branch_changed_at: datetime | None = None
 
 
 class CallbackRequestCreate(BaseModel):

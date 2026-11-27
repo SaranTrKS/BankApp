@@ -26,6 +26,9 @@ export interface CustomerSummary {
   email: string | null;
   branch_code: number | null;
   branch_name: string | null;
+  /** Set when the customer moved here from another branch. */
+  previous_branch_name: string | null;
+  branch_changed_at: string | null;
   loan_applications: CustomerLoanApplicationSummary[];
   deposit_applications: CustomerDepositApplicationSummary[];
 }

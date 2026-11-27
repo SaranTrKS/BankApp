@@ -425,6 +425,42 @@ def get_current_user_profile(current_user: models.User = Depends(auth.get_curren
     return current_user
 
 
+@app.patch("/auth/me/branch", response_model=schemas.BranchChangeResult)
+def change_my_branch(
+    payload: schemas.BranchChangeRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """A customer moves to another branch. Their loan and deposit applications belong to
+    them (not to a branch), so the new branch manager sees them straight away and the old
+    one no longer does. Kiosk call-back requests have no account, so they move only when
+    they were left with the customer's *verified* mobile — an unverified number could be
+    someone else's."""
+    if current_user.role != "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only customers choose a branch; a manager's branch comes from their email.",
+        )
+    if payload.branch_code not in branches.BRANCHES_BY_CODE:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please choose a valid branch.")
+    moved = 0
+    if payload.branch_code != current_user.branch_code:
+        current_user.previous_branch_code = current_user.branch_code
+        current_user.branch_code = payload.branch_code
+        current_user.branch_changed_at = datetime.utcnow()
+        if current_user.mobile and current_user.mobile_verified:
+            moved = (
+                db.query(models.CallbackRequest)
+                .filter(models.CallbackRequest.mobile == current_user.mobile)
+                .update({models.CallbackRequest.branch_code: payload.branch_code}, synchronize_session=False)
+            )
+        db.commit()
+        db.refresh(current_user)
+    result = schemas.BranchChangeResult.model_validate(current_user)
+    result.moved_callback_requests = moved
+    return result
+
+
 @app.post("/loan-applications", response_model=schemas.LoanApplicationOut, status_code=201)
 def create_loan_application(
     payload: schemas.LoanApplicationCreate,

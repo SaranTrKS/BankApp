@@ -85,6 +85,9 @@ export class AccountPage implements OnDestroy {
   });
   selectedBranch = computed(() => this.branches().find((b) => b.code === this.signupBranchCode()) ?? null);
 
+  changingBranch = signal(false);
+  branchMessage = signal<string | null>(null);
+
   currentUser = this.auth.currentUser;
   isLoggedIn = this.auth.isLoggedIn;
   isManager = this.auth.isManager;
@@ -335,6 +338,44 @@ export class AccountPage implements OnDestroy {
     });
   }
 
+  startBranchChange(): void {
+    this.errorMessage.set(null);
+    this.branchMessage.set(null);
+    this.signupBranchCode.set(this.currentUser()?.branchCode ?? null);
+    this.changingBranch.set(true);
+    this.prepareBranchPicker();
+  }
+
+  cancelBranchChange(): void {
+    this.changingBranch.set(false);
+    this.errorMessage.set(null);
+  }
+
+  saveBranch(): void {
+    const code = this.signupBranchCode();
+    if (code === null) {
+      this.errorMessage.set(BRANCH_REQUIRED);
+      return;
+    }
+    if (code === this.currentUser()?.branchCode) {
+      this.changingBranch.set(false);
+      return;
+    }
+    this.errorMessage.set(null);
+    this.submitting.set(true);
+    this.auth.changeBranch(code).subscribe({
+      next: (res) => {
+        this.submitting.set(false);
+        this.changingBranch.set(false);
+        const queries = res.moved_callback_requests
+          ? ` ${res.moved_callback_requests} earlier ${res.moved_callback_requests === 1 ? 'query' : 'queries'} moved too.`
+          : '';
+        this.branchMessage.set(`Your branch is now ${res.branch_name} (${res.branch_code}). Its manager can see your applications.${queries}`);
+      },
+      error: (err) => this.fail(err),
+    });
+  }
+
   startOver(): void {
     this.errorMessage.set(null);
     this.resetFlow();
@@ -409,6 +450,8 @@ export class AccountPage implements OnDestroy {
 
   logout(): void {
     this.auth.logout();
+    this.changingBranch.set(false);
+    this.branchMessage.set(null);
     this.resetFlow();
   }
 }

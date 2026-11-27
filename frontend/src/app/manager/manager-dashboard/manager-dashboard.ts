@@ -103,6 +103,12 @@ export class ManagerDashboard implements OnInit {
   formatDate(iso: string): string {
     return new Date(iso).toLocaleString('en-IN');
   }
+
+  formatShortDate(iso: string): string {
+    // Stored as naive UTC by the backend.
+    const utc = iso.endsWith('Z') || iso.includes('+') ? iso : `${iso}Z`;
+    return new Date(utc).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  }
 }
 
 function hasApplied(c: CustomerSummary): boolean {

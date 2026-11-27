@@ -11,6 +11,17 @@
 - Managers get a genuinely **separate page** (route `/manager`, not just a dropdown mixed into the customer page) listing customers with age/mobile/email/branch and any loans/deposits they've applied for, expandable per customer. A branch manager sees only their branch; a super manager sees all branches with a filter.
 - Regular customers cannot see the manager page or other users' applications (route-guarded client-side, and 403'd server-side).
 
+## Change (2026-11-28, later): customers can change their branch
+
+Reverses the earlier "customers can't change their branch" assumption, at the user's request.
+
+- **Where:** signed-in customers see "Your branch: X (code) — Change branch" in the account panel; the branch picker (nearest-first) opens on their current branch. Managers/super managers don't get the option (their branch comes from their email; the API returns 403).
+- **API:** `PATCH /auth/me/branch {branch_code}` → `BranchChangeResult` (the profile + `moved_callback_requests`). Sets `branch_code`, keeps the old one in `previous_branch_code`, stamps `branch_changed_at` (new columns, migrated non-destructively). Same branch again is a no-op.
+- **Applications follow the customer:** loans/deposits belong to the user, not to a branch, so the new branch manager sees them immediately and the old manager no longer does (super managers see everyone as before).
+- **Kiosk queries (call-back requests)** have no account; they move with the customer **only when they were left with the customer's verified mobile** — an unverified profile number could be someone else's, and matching on it would let anyone pull another person's request into their branch. Requests from unverified numbers stay where they were (Head Office → super managers).
+- **Dashboard:** a moved customer's row shows "Moved from Bobbili · 28 Nov" (`previous_branch_name`, `branch_changed_at` on `CustomerSummary`) so the new manager knows the history.
+- **Verified:** 20 backend checks (move, loans+deposits follow, old manager loses access, previous branch recorded, verified-mobile query moves, unverified stays, invalid branch 400, staff 403, unauthenticated refused, move back) + 11 browser checks (panel, picker preset, success message, header update, new manager sees customer + "moved from" + the loan, old manager doesn't) + migration on a copy of the local DB.
+
 ## Change (2026-11-28): sign in with email OR mobile number (Firebase phone OTP)
 
 **What the user asked for:** one sign-in box for email or mobile; email → code by email (Brevo, unchanged), mobile → code by SMS. Decisions confirmed by the user:
@@ -73,7 +84,7 @@ The Head Office kiosk (`/kiosk`, see docs/kiosk.md) lets visitors leave a name +
 
 **Decisions confirmed with the user before building:**
 1. Super managers: `saranravali@gmail.com`, `nivineeru228@gmail.com`, `vzmco201@dccbvzm.org`. The last is the Head Office (branch 201) email, so branch 201 has **no** single-branch manager; its customers are seen by super managers only.
-2. Customers can't change their branch after signup (no profile-edit page exists).
+2. Customers can't change their branch after signup (no profile-edit page exists). **Superseded 2026-11-28:** customers can now change it — see above.
 3. Customers who signed up before branches existed have `branch_code = NULL`; super managers see them under "No branch selected", branch managers never see them.
 4. Applications belong to a branch through their customer; `LoanApplication`/`DepositApplication` have no branch column of their own.
 5. Map: approximate coordinates (town centre, from OpenStreetMap), straight-line distance only, and a simple "📍 Map" link to Google Maps. No Maps API key, no embedded map.
@@ -219,7 +230,7 @@ The original username/password system (`/auth/register`, `/auth/login`, a seeded
 - No "my applications" view for a logged-in customer to see their own submission history (only the manager can currently list applications). Add if requested.
 - `SUPER_MANAGER_EMAILS` and branch emails live in plain Python files — fine for a demo, would move to a DB table for anything real.
 - Branch coordinates are approximate (town centres). Replace with real map pins when the bank provides them (see docs/branches.md).
-- Customers can't change their branch; pre-branch customers stay under "No branch selected" until a super manager can fix it (no admin edit screen yet).
+- Pre-branch customers stay under "No branch selected" until they pick one themselves (they can now change branch in the account panel); there is still no admin screen for managers to move customers.
 - Someone must be able to read the `@dccbvzm.org` inboxes for branch managers to sign in; untested whether that mail system accepts Brevo's emails.
 - The manager table shows every customer, unpaginated — fine at demo scale, would need pagination for a real customer base.
 - A real account (`saranravali@gmail.com`, row id 11) had its `full_name`/`age`/`mobile` overwritten by a test `signup()` call before the bug above was found and fixed. If that row was in the Render database, it no longer matters: the production database was recreated empty on 2026-11-05 (free-tier expiry; see docs/deployment.md) and every account re-registers. If it was in a local `bankapp.db`, its correct values still need restoring by the account owner.

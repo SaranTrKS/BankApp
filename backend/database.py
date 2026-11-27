@@ -76,6 +76,12 @@ def run_migrations() -> None:
     if "pending_branch_code" not in existing_columns:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN pending_branch_code INTEGER"))
+    if "previous_branch_code" not in existing_columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN previous_branch_code INTEGER"))
+    if "branch_changed_at" not in existing_columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN branch_changed_at TIMESTAMP"))
     if "mobile_verified" not in existing_columns:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN mobile_verified BOOLEAN DEFAULT FALSE"))

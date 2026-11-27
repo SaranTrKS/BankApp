@@ -135,6 +135,13 @@ th {
   background: var(--background);
 }
 
+.moved-tag {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.7rem;
+  color: #8a5300;
+}
+
 .expand-icon {
   width: 1.5rem;
   color: var(--primary);

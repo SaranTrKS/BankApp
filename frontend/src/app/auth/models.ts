@@ -28,6 +28,13 @@ export interface UserOut {
   branch_code: number | null;
   branch_name: string | null;
   mobile_verified: boolean;
+  previous_branch_name: string | null;
+  branch_changed_at: string | null;
+}
+
+export interface BranchChangeResult extends UserOut {
+  /** Kiosk call-back requests that moved too (matched on the customer's verified mobile). */
+  moved_callback_requests: number;
 }
 
 export interface SignupPayload {

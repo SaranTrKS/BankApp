@@ -66,7 +66,14 @@
               <tr class="customer-row" (click)="toggleExpanded(customer.id)">
                 <td class="expand-icon">{{ expandedCustomerId() === customer.id ? '▾' : '▸' }}</td>
                 <td>{{ customer.username }}</td>
-                <td>{{ customer.full_name || '—' }}</td>
+                <td>
+                  {{ customer.full_name || '—' }}
+                  @if (customer.previous_branch_name) {
+                    <span class="moved-tag" [title]="'Changed branch on ' + formatDate(customer.branch_changed_at!)">
+                      Moved from {{ customer.previous_branch_name }} · {{ formatShortDate(customer.branch_changed_at!) }}
+                    </span>
+                  }
+                </td>
                 <td>{{ customer.age ?? '—' }}</td>
                 <td>{{ customer.mobile || '—' }}</td>
                 <td>{{ customer.email || '—' }}</td>

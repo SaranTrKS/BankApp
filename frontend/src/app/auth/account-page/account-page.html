@@ -12,7 +12,28 @@
     <div class="account__panel">
       @if (isLoggedIn()) {
         <p>You're signed in as <strong>{{ currentUser()?.username }}</strong>.</p>
+        @if (currentUser()?.role === 'customer') {
+          @if (changingBranch()) {
+            <p class="account__intro">Choose your new branch. Your loan and deposit applications will be handled there from now on.</p>
+            <ng-container *ngTemplateOutlet="branchPicker"></ng-container>
+            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="saveBranch()">
+              {{ submitting() ? 'Saving…' : 'Save branch' }}
+            </button>
+            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="cancelBranchChange()">Cancel</button>
+          } @else {
+            <div class="my-branch">
+              <span>Your branch: <strong>{{ currentUser()?.branchName ?? 'not chosen' }}{{ currentUser()?.branchCode ? ' (' + currentUser()?.branchCode + ')' : '' }}</strong></span>
+              <button type="button" class="btn btn--ghost btn--small" (click)="startBranchChange()">Change branch</button>
+            </div>
+          }
+          @if (branchMessage(); as msg) {
+            <div class="banner banner--success" role="status">{{ msg }}</div>
+          }
+        }
         <button type="button" class="btn btn--ghost" (click)="logout()">Sign out</button>
+        @if (errorMessage(); as msg) {
+          <div class="banner banner--error" role="alert">{{ msg }}</div>
+        }
       } @else {
         @switch (step()) {
           @case ('start') {

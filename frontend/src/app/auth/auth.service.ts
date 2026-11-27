@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AuthUser, PhoneAuthResult, PhoneSignupPayload, SignupPayload, TokenResponse, UserOut, UserRole } from './models';
+import { AuthUser, BranchChangeResult, PhoneAuthResult, PhoneSignupPayload, SignupPayload, TokenResponse, UserOut, UserRole } from './models';
 
 const API_BASE = environment.apiBase;
 const STORAGE_KEY = 'bankapp_token';
@@ -111,6 +111,13 @@ export class AuthService {
       tap((user) => this.userSignal.set(toAuthUser(user))),
       map(() => result)
     );
+  }
+
+  /** Customers only: move to another branch. Their applications move with them. */
+  changeBranch(branchCode: number): Observable<BranchChangeResult> {
+    return this.http
+      .patch<BranchChangeResult>(`${API_BASE}/auth/me/branch`, { branch_code: branchCode })
+      .pipe(tap((user) => this.userSignal.set(toAuthUser(user))));
   }
 
   logout(): void {
