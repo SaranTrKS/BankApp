@@ -1,7 +1,8 @@
 .account {
   max-width: 700px;
   margin: 0 auto;
-  padding: 1rem 1rem 0;
+  // Breathing room between the sign-in bar and the sections below it.
+  padding: 1rem 1rem 1.75rem;
 }
 
 .account__header {
