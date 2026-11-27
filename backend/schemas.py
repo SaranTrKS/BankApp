@@ -16,6 +16,7 @@ class UserOut(BaseModel):
     role: str
     branch_code: int | None
     branch_name: str | None
+    mobile_verified: bool = False
 
 
 class BranchOut(BaseModel):
@@ -45,6 +46,45 @@ class RequestOtpRequest(BaseModel):
 class VerifyOtpRequest(BaseModel):
     email: EmailStr
     otp: str = Field(pattern=r"^\d{6}$")
+    # Set when this email code finishes a phone signup: marks the mobile verified too.
+    phone_proof: str | None = None
+
+
+class PhoneStartRequest(BaseModel):
+    mobile: str = Field(pattern=r"^[6-9]\d{9}$")
+
+
+class PhoneVerifyRequest(BaseModel):
+    id_token: str = Field(min_length=10, max_length=4096)
+
+
+class PhoneLinkRequest(BaseModel):
+    phone_proof: str
+    otp: str = Field(pattern=r"^\d{6}$")
+
+
+class PhoneSignupRequest(BaseModel):
+    phone_proof: str
+    full_name: str = Field(min_length=2, max_length=120)
+    age: int = Field(ge=1, le=120)
+    branch_code: int
+    email: EmailStr | None = None
+
+
+class PhoneAuthResult(BaseModel):
+    """status: "signed_in" (token fields set) | "confirm_email" (number is on an existing
+    email account: a code was emailed to email_hint) | "new" (show signup) |
+    "verify_email" (signup with email: a code was emailed)."""
+
+    status: str
+    phone_proof: str | None = None
+    email_hint: str | None = None
+    access_token: str | None = None
+    token_type: str = "bearer"
+    role: str | None = None
+    username: str | None = None
+    branch_code: int | None = None
+    branch_name: str | None = None
 
 
 class Token(BaseModel):

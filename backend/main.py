@@ -16,6 +16,7 @@ import branches
 import email_service
 import manager_config
 import models
+import phone_auth
 import schemas
 from database import Base, engine, get_db, run_migrations
 
@@ -49,7 +50,7 @@ MAX_OTP_ATTEMPTS = 5
 
 def _derive_unique_username(db: Session, email: str) -> str:
     """Derive a display username from the email's local part, de-duplicated."""
-    base = re.sub(r"[^a-zA-Z0-9_]", "", email.split("@")[0]) or "user"
+    base = re.sub(r"[^a-zA-Z0-9_]", "", email.split("@")[0]).lower() or "user"
     base = base[:40]
     candidate = base
     suffix = 1
@@ -93,7 +94,8 @@ def _resync_role(user: models.User) -> None:
     """Re-derive role (and a manager's branch) from the email on every sign-in.
     Super manager is checked first: the Head Office email (201) is both a
     super manager and a branch email, and must be a super manager."""
-    email = (user.email or "").lower()
+    # An unverified (or missing) email never grants a staff role.
+    email = (user.email or "").lower() if user.email_verified else ""
     branch = branches.BRANCH_BY_EMAIL.get(email)
     if email in manager_config.SUPER_MANAGER_EMAILS:
         user.role = "super_manager"
@@ -112,6 +114,11 @@ def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
     if payload.branch_code not in branches.BRANCHES_BY_CODE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please choose a valid branch.")
     existing = db.query(models.User).filter(models.User.email == email).first()
+    if _mobile_taken(db, payload.mobile, exclude_id=existing.id if existing else None):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This mobile number is already registered to another account — sign in with it instead.",
+        )
     if existing is not None:
         if existing.email_verified:
             raise HTTPException(
@@ -165,26 +172,60 @@ def request_otp(payload: schemas.RequestOtpRequest, db: Session = Depends(get_db
     return {"status": "otp_sent"}
 
 
-@app.post("/auth/verify-otp", response_model=schemas.Token)
-def verify_otp(payload: schemas.VerifyOtpRequest, db: Session = Depends(get_db)):
-    email = payload.email.lower()
-    user = db.query(models.User).filter(models.User.email == email).first()
+def _check_email_otp(user: models.User | None, otp: str, db: Session) -> models.User:
+    """Validate an emailed code (hashed, 10-minute expiry, 5 attempts) and clear it."""
     if user is None or user.otp_hash is None or user.otp_expires_at is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No pending verification for this email — request a new code.")
     if datetime.utcnow() > user.otp_expires_at:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="This code has expired — request a new one.")
     if user.otp_attempts >= MAX_OTP_ATTEMPTS:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many incorrect attempts — request a new code.")
-
-    if _hash_otp(payload.otp) != user.otp_hash:
+    if _hash_otp(otp) != user.otp_hash:
         user.otp_attempts += 1
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect code. Please try again.")
-
     user.email_verified = True
     user.otp_hash = None
     user.otp_expires_at = None
     user.otp_attempts = 0
+    return user
+
+
+def _mobile_taken(db: Session, mobile: str | None, exclude_id: int | None = None) -> bool:
+    """A mobile counts as taken if another account verified it, or another account with a
+    verified email has it on its profile (one person, one account)."""
+    if not mobile:
+        return False
+    query = db.query(models.User).filter(
+        models.User.mobile == mobile,
+        (models.User.mobile_verified == True) | (models.User.email_verified == True),  # noqa: E712
+    )
+    if exclude_id is not None:
+        query = query.filter(models.User.id != exclude_id)
+    return db.query(query.exists()).scalar()
+
+
+def _mark_mobile_verified(db: Session, user: models.User, mobile: str) -> None:
+    if _mobile_taken(db, mobile, exclude_id=user.id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This mobile number is already linked to another account.")
+    user.mobile = mobile
+    user.mobile_verified = True
+
+
+def _token_fields(user: models.User) -> dict:
+    return {
+        "access_token": auth.create_access_token(user),
+        "role": user.role,
+        "username": user.username,
+        "branch_code": user.branch_code,
+        "branch_name": user.branch_name,
+    }
+
+
+@app.post("/auth/verify-otp", response_model=schemas.Token)
+def verify_otp(payload: schemas.VerifyOtpRequest, db: Session = Depends(get_db)):
+    email = payload.email.lower()
+    user = _check_email_otp(db.query(models.User).filter(models.User.email == email).first(), payload.otp, db)
     # Only now — proof that this caller actually controls the inbox — does any
     # staged signup data become the real profile.
     if user.pending_full_name is not None:
@@ -196,18 +237,181 @@ def verify_otp(payload: schemas.VerifyOtpRequest, db: Session = Depends(get_db))
         user.pending_age = None
         user.pending_mobile = None
         user.pending_branch_code = None
+    # Finishing a phone signup that included an email: the phone was already verified.
+    if payload.phone_proof:
+        try:
+            proven_mobile = phone_auth.read_phone_proof(payload.phone_proof)
+        except phone_auth.PhoneTokenError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+        if proven_mobile == user.mobile:
+            _mark_mobile_verified(db, user, proven_mobile)
     _resync_role(user)
     db.commit()
     db.refresh(user)
+    return schemas.Token(**_token_fields(user))
 
-    token = auth.create_access_token(user)
-    return schemas.Token(
-        access_token=token,
-        role=user.role,
-        username=user.username,
-        branch_code=user.branch_code,
-        branch_name=user.branch_name,
+
+# ---------------------------------------------------------------------------
+# Phone (SMS) sign-in via Firebase — see docs/auth-and-manager.md
+# ---------------------------------------------------------------------------
+
+STAFF_PHONE_MESSAGE = "Managers and super managers sign in with their email address."
+
+
+def _phone_users(db: Session, mobile: str):
+    return db.query(models.User).filter(models.User.mobile == mobile)
+
+
+def _reject_staff(user: models.User) -> None:
+    if user.role in auth.MANAGER_ROLES or (user.email and user.email_verified and _is_staff_email(user.email.lower())):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=STAFF_PHONE_MESSAGE)
+
+
+def _link_candidate(db: Session, mobile: str) -> models.User | None:
+    """An existing email account whose profile has this (not yet verified) mobile.
+    More than one such account means we can't tell which is theirs."""
+    rows = _phone_users(db, mobile).filter(models.User.email_verified == True, models.User.mobile_verified == False).all()  # noqa: E712
+    if len(rows) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This number is on more than one account. Please sign in with your email address.",
+        )
+    return rows[0] if rows else None
+
+
+def _email_hint(email: str) -> str:
+    name, _, domain = email.partition("@")
+    return f"{name[:2]}{'•' * max(1, len(name) - 2)}@{domain}"
+
+
+def _read_proof(proof: str) -> str:
+    try:
+        return phone_auth.read_phone_proof(proof)
+    except phone_auth.PhoneTokenError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+
+
+@app.post("/auth/phone/start")
+def phone_start(payload: schemas.PhoneStartRequest, request: Request, db: Session = Depends(get_db)):
+    """Asked before the browser lets Firebase send an SMS: enforces the 60-second resend
+    wait and the daily limit per number, and keeps staff on email sign-in."""
+    for user in _phone_users(db, payload.mobile).all():
+        _reject_staff(user)
+    now = datetime.utcnow()
+    recent = (
+        db.query(models.PhoneOtpRequest)
+        .filter(models.PhoneOtpRequest.mobile == payload.mobile, models.PhoneOtpRequest.created_at >= now - timedelta(days=1))
+        .order_by(models.PhoneOtpRequest.created_at.desc())
+        .all()
     )
+    if recent:
+        wait = manager_config.PHONE_RESEND_SECONDS - int((now - recent[0].created_at).total_seconds())
+        if wait > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {wait} seconds before asking for another code.",
+                headers={"Retry-After": str(wait)},
+            )
+    if len(recent) >= manager_config.PHONE_CODES_PER_DAY:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"This number has reached the limit of {manager_config.PHONE_CODES_PER_DAY} codes per day. Please try again tomorrow or sign in with email.",
+        )
+    db.add(models.PhoneOtpRequest(mobile=payload.mobile, ip=_client_ip(request)))
+    db.commit()
+    return {"status": "ok", "retry_after": manager_config.PHONE_RESEND_SECONDS}
+
+
+@app.post("/auth/phone/verify", response_model=schemas.PhoneAuthResult)
+def phone_verify(payload: schemas.PhoneVerifyRequest, db: Session = Depends(get_db)):
+    try:
+        mobile = phone_auth.verify_phone_token(payload.id_token)
+    except phone_auth.PhoneTokenError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+
+    owner = _phone_users(db, mobile).filter(models.User.mobile_verified == True).first()  # noqa: E712
+    if owner is not None:
+        _reject_staff(owner)
+        _resync_role(owner)
+        db.commit()
+        return schemas.PhoneAuthResult(status="signed_in", **_token_fields(owner))
+
+    candidate = _link_candidate(db, mobile)
+    if candidate is not None:
+        # Same person, same account — but only after they also prove the account is theirs.
+        _reject_staff(candidate)
+        _generate_and_send_otp(candidate, db)
+        return schemas.PhoneAuthResult(
+            status="confirm_email", phone_proof=phone_auth.create_phone_proof(mobile), email_hint=_email_hint(candidate.email)
+        )
+
+    return schemas.PhoneAuthResult(status="new", phone_proof=phone_auth.create_phone_proof(mobile))
+
+
+@app.post("/auth/phone/link", response_model=schemas.PhoneAuthResult)
+def phone_link(payload: schemas.PhoneLinkRequest, db: Session = Depends(get_db)):
+    """Second half of "confirm_email": the emailed code proves the account, the phone proof
+    proves the number — then the number is linked and marked verified."""
+    mobile = _read_proof(payload.phone_proof)
+    candidate = _link_candidate(db, mobile)
+    if candidate is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No account to link — please start again.")
+    user = _check_email_otp(candidate, payload.otp, db)
+    _mark_mobile_verified(db, user, mobile)
+    _resync_role(user)
+    db.commit()
+    db.refresh(user)
+    return schemas.PhoneAuthResult(status="signed_in", **_token_fields(user))
+
+
+@app.post("/auth/phone/signup", response_model=schemas.PhoneAuthResult)
+def phone_signup(payload: schemas.PhoneSignupRequest, db: Session = Depends(get_db)):
+    """New customer who signed in with a phone number. Email is optional; if given it is
+    verified with an emailed code before the account is created (it would otherwise be a
+    way to claim someone else's address — or a manager's)."""
+    mobile = _read_proof(payload.phone_proof)
+    if payload.branch_code not in branches.BRANCHES_BY_CODE:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please choose a valid branch.")
+    if _mobile_taken(db, mobile):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This number already has an account — please sign in again.")
+
+    if payload.email:
+        email = payload.email.lower()
+        if _is_staff_email(email):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This email address can't be used for a customer account.")
+        user = db.query(models.User).filter(models.User.email == email).first()
+        if user is not None and (user.email_verified or user.mobile_verified):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists. Sign in with your email, or leave email empty.",
+            )
+        if user is None:
+            user = models.User(username=_derive_unique_username(db, email), email=email, email_verified=False, role="customer")
+            db.add(user)
+        # Same staging as email signup: nothing becomes real until the email code is entered.
+        user.pending_full_name = payload.full_name
+        user.pending_age = payload.age
+        user.pending_mobile = mobile
+        user.pending_branch_code = payload.branch_code
+        db.commit()
+        db.refresh(user)
+        _generate_and_send_otp(user, db)
+        return schemas.PhoneAuthResult(status="verify_email", phone_proof=payload.phone_proof, email_hint=_email_hint(email))
+
+    user = models.User(
+        username=_derive_unique_username(db, payload.full_name),
+        email=None,
+        email_verified=False,
+        full_name=payload.full_name,
+        age=payload.age,
+        branch_code=payload.branch_code,
+        role="customer",
+    )
+    db.add(user)
+    _mark_mobile_verified(db, user, mobile)
+    db.commit()
+    db.refresh(user)
+    return schemas.PhoneAuthResult(status="signed_in", **_token_fields(user))
 
 
 @app.get("/branches", response_model=list[schemas.BranchOut])

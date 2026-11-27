@@ -6,7 +6,7 @@ Sample banking web app for **DCCB-VZM** (District Co-operative Central Bank, Viz
 
 ## Tech stack
 
-- **Backend:** Python + FastAPI, SQLite or Postgres (via SQLAlchemy), venv-managed. Auth is **email + OTP only** — the backend generates/hashes/emails the code itself (via Brevo's HTTP API, `backend/email_service.py`) rather than delegating to a third-party auth SDK + `python-jose` (our own session JWT, issued after OTP verification).
+- **Backend:** Python + FastAPI, SQLite or Postgres (via SQLAlchemy), venv-managed. Auth is **OTP by email or by mobile**: email codes are generated/hashed/emailed by the backend (Brevo HTTP API, `backend/email_service.py`); SMS codes are sent and checked by **Firebase Phone Auth** in the browser and the backend verifies the resulting Firebase ID token (`backend/phone_auth.py`, google-auth). Either way our own session JWT (`python-jose`) is the only app session.
 - **Frontend:** Angular 22 (standalone components, no NgModules), SCSS
 - **Charts:** Chart.js (frontend deposit calculator)
 
@@ -19,6 +19,7 @@ BankApp/
     auth.py             Our own JWT creation/decoding (HTTPBearer), get_current_user / require_manager (manager or super_manager) / require_super_manager deps — no password logic anymore
     (main.py also)      POST /callback-requests (public, kiosk) + GET/PATCH /manager/callback-requests (branch-scoped); spam guards: honeypot, 3/mobile/day, 60/IP/hour
     branches.py         The 25 DCCB-VZM branches (code, name, branch-manager email, approximate lat/lng) — single source of truth for branch data, served (minus emails) by GET /branches
+    phone_auth.py       Firebase phone sign-in: verify_phone_token() (Firebase ID token -> 10-digit mobile, +91 only) and the 15-min signed "phone proof" carried between phone steps
     email_service.py    send_otp_email() — posts to Brevo's transactional-email API (requests, no SDK); logs Brevo's error body ("Brevo rejected the send (401): ...") so failures are diagnosable from Render's logs
     manager_config.py   BREVO_API_KEY (read from the BREVO_API_KEY env var — never hardcoded) + FROM_EMAIL + FROM_NAME + SUPER_MANAGER_EMAILS — edit this file to configure email sign-in and super managers (branch managers come from branches.py; see docs/auth-and-manager.md)
     database.py         SQLAlchemy engine/session (reads DATABASE_URL env var, falls back to local SQLite) + run_migrations() (non-destructive ALTER TABLE for new columns)
@@ -36,8 +37,9 @@ BankApp/
       home-page/                                 Wraps deposit-schemes-page + loan-application-page; redirects a manager to /manager if they land here
       auth/
         models.ts, auth.service.ts, auth.interceptor.ts, manager.guard.ts
+        phone-auth.service.ts                     Lazy-loaded Firebase phone sign-in (invisible reCAPTCHA, send/confirm code, returns ID token; Firebase session signed out at once)
         auth.service.ts re-verifies any localStorage-restored token via GET /auth/me before trusting it (verifying signal + whenReady() promise) — see docs/auth-and-manager.md
-        account-page/                            "Sign in" dropdown: three-step email -> (signup if new) -> OTP form; signup has a required Branch dropdown sorted nearest-first via browser geolocation (location never leaves the browser) + a "📍 Map" Google Maps link; shows sign-out when signed in; navigates by role after login
+        account-page/                            "Sign in" dropdown: one "Email or mobile number" box -> email path (signup if new -> email OTP) or phone path (SMS OTP -> signed in | link via email code | phone signup with optional email); signup has a required Branch dropdown sorted nearest-first via browser geolocation (location never leaves the browser) + a "📍 Map" Google Maps link; shows sign-out when signed in; navigates by role after login
       branches/
         models.ts, branch.service.ts              Branch type + GET /branches (fetched once, shareReplay)
         distance.ts                               Straight-line (haversine) km + Google Maps link builder — no API key, no library
@@ -125,6 +127,8 @@ Full design lives in **[docs/auth-and-manager.md](docs/auth-and-manager.md)**.
 - Customers can't change branch after signup; pre-branch accounts show under "No branch selected" (super managers only). Applications belong to a branch through their customer.
 - Branch coordinates are **approximate** (town centre from OpenStreetMap) — see docs/branches.md.
 
+**Changed 2026-11-28: email OR mobile.** One box takes an email or a mobile number; mobiles get an SMS code via Firebase (project `dccb-vzm-bank`). One person, one account: phone sign-in only opens an account whose mobile is *verified*; a mobile typed at email signup gets linked only after the account's email code is also entered; a verified mobile belongs to one account (partial unique index). Email optional at phone signup (verified if given). Managers/super managers: email only. 60 s resend wait, 5 codes/number/day (backend-checked; Firebase-side protections still needed). Full writeup in docs/auth-and-manager.md.
+
 Summary: visitors sign in with **any email address + a one-time code** (no password, no third-party account, Gmail-only no longer required) — a new email signs up first (name/age/mobile) and *then* verifies; a returning email just verifies. Whether someone is a customer, branch manager or super manager is decided by their email (`SUPER_MANAGER_EMAILS` in `backend/manager_config.py`, branch emails in `backend/branches.py`), re-checked on every verification. A manager lands on its own **routed page** (`/manager`, not a dropdown) listing the registered customers they're allowed to see (own branch, or all for super managers), with age and contact info, expandable per customer to see what they applied for (or a "no applications yet" note if nothing). Customers can never reach `/manager` (client-side guard + 403 server-side) and a manager can never see the customer pages (redirected back to `/manager` if they try).
 
 **Changed 2026-11-05 (major):** migrated from Firebase phone OTP to **email OTP via Brevo** — `/auth/firebase` and `/auth/complete-profile` are gone, replaced by `POST /auth/signup`, `POST /auth/request-otp`, `POST /auth/verify-otp`. The backend now generates/hashes/emails the code itself instead of delegating to a third-party SDK. A real bug was caught and fixed during this migration: a naive "overwrite an unverified row on signup retry" rule would have let anyone overwrite an existing account's profile just by knowing its email, since the new `email_verified` column defaults to `False` for every pre-existing row — fixed by staging signup data in `pending_*` columns that only become real once the OTP is actually verified. See docs/auth-and-manager.md for the full writeup, including a real production account's data that got corrupted by this bug before the fix (still pending restoration from the user).
@@ -177,7 +181,8 @@ Full step-by-step guide in **[docs/deployment.md](docs/deployment.md)**: fronten
 - Keep scheme/rate data in a single config file (`frontend/src/app/deposit-schemes/deposit-schemes.data.ts`) — don't hardcode rates in components.
 - Prefer standalone Angular components, no NgModules.
 - Don't commit `backend/venv/`, `backend/*.db`, or `frontend/node_modules/` (already gitignored).
-- Auth is email-OTP only (sent via Brevo) — there is no password hashing in this app anymore. Don't reintroduce a username/password path without discussing it first.
+- Auth is OTP only — email (Brevo) or mobile (Firebase Phone Auth). There is no password hashing in this app. Don't reintroduce a username/password path without discussing it first.
+- Never treat an **unverified** email or mobile as identity: phone sign-in matches only `mobile_verified` accounts, `_resync_role()` ignores unverified emails, and linking needs both proofs. New login identifiers must follow the same rule.
 - To make someone a super manager, add their (lowercase) email to `SUPER_MANAGER_EMAILS` in `backend/manager_config.py`. Branch managers are defined by the branch emails in `backend/branches.py`. Never hardcode a manager account in the database.
 - **Kiosk rules:** no `<a>` links on kiosk screens (use `app-qr-code`); keep all kiosk text in `kiosk-text.ts`; anything a visitor types must live inside a view that `KioskPage` destroys on reset; deposit maths must come from `buildSchemeGrowthSeries()` so the kiosk and main site never disagree.
 - Branch data (codes, names, emails, coordinates) lives **only** in `backend/branches.py`; the frontend fetches it from `GET /branches`. Never copy the list into the frontend.

@@ -11,6 +11,54 @@
 - Managers get a genuinely **separate page** (route `/manager`, not just a dropdown mixed into the customer page) listing customers with age/mobile/email/branch and any loans/deposits they've applied for, expandable per customer. A branch manager sees only their branch; a super manager sees all branches with a filter.
 - Regular customers cannot see the manager page or other users' applications (route-guarded client-side, and 403'd server-side).
 
+## Change (2026-11-28): sign in with email OR mobile number (Firebase phone OTP)
+
+**What the user asked for:** one sign-in box for email or mobile; email → code by email (Brevo, unchanged), mobile → code by SMS. Decisions confirmed by the user:
+1. Signing up with a phone: **email is optional** for customers.
+2. **One person, one account:** signing in by mobile opens the same account as email, and the mobile must be verified. **No two accounts can share a mobile.**
+3. **Managers and super managers sign in by email only.**
+4. **60-second wait before resending, max 5 codes per number per day.**
+
+**Why Firebase:** India's DLT rules require every business SMS (OTPs too) to be sent under the sender's own registration (entity, sender ID, approved template), which only the bank can do. Firebase sends from Google's registered route, so no paperwork for now. An Indian gateway (MSG91/2Factor) under the bank's own DLT registration is the cheaper long-term option. Project **`dccb-vzm-bank`** (created 2026-11-28; the earlier 2026-11-03 phone-OTP project was not found). Test numbers configured in the console: `+91 99999 00001` / `123456`, `+91 99999 00002` / `654321` (no real SMS).
+
+### How it works
+
+Firebase sends the SMS and checks the code **in the browser**, then gives the browser a Firebase ID token. The backend never sees the SMS code: `backend/phone_auth.py` verifies that ID token with Google's public certificates against `FIREBASE_PROJECT_ID` (`manager_config.py`, env-overridable; no service-account key needed) and reads the verified `phone_number`. Only `+91` numbers are accepted. Firebase's own session is signed out immediately; our JWT is still the only app session.
+
+| Step | Endpoint | What happens |
+|---|---|---|
+| 1 | `POST /auth/phone/start {mobile}` | Before the browser asks Firebase to text a code. Refuses staff numbers (403), a second code within **60 s** (429 + `Retry-After`), or a **6th code in 24 h** (429). Logs the request in `phone_otp_requests`. |
+| 2 | (browser) | `signInWithPhoneNumber` → SMS → `confirm(code)` → Firebase ID token. |
+| 3 | `POST /auth/phone/verify {id_token}` | **Number verified on an account** → signed in. **Number typed on an existing email account but not verified** → emails that account a code and returns `confirm_email` + a masked hint. **New number** → `new`. Both of the latter return a 15-minute signed **phone proof** (JWT carrying the verified number) so the browser can't swap numbers in later steps. |
+| 4a | `POST /auth/phone/link {phone_proof, otp}` | Emailed code proves the account, proof proves the number → number linked to that account and marked verified → signed in. |
+| 4b | `POST /auth/phone/signup {phone_proof, full_name, age, branch_code, email?}` | No email → account created with the verified mobile → signed in. Email given → staged in `pending_*` (same rule as email signup) and a code is emailed (`verify_email`); `POST /auth/verify-otp {email, otp, phone_proof}` then finishes it, marking both verified. |
+
+### The safety rules (why linking needs the email code)
+
+- **Phone sign-in only opens an account whose number is already verified.** Mobiles typed at email signup were never verified — anyone could have typed someone else's number — so matching on them would let the number's owner into a stranger's account. Instead the number is linked only after the account's email code is also entered (step 4a). Afterwards phone sign-in goes straight in.
+- **One verified mobile per account**, enforced three ways: `_mobile_taken()` in `main.py` (also refuses an email signup whose mobile is verified elsewhere or on another email-verified account), `_mark_mobile_verified()`, and a **partial unique index** `ux_users_verified_mobile ON users(mobile) WHERE mobile_verified` (SQLite + Postgres) created in `run_migrations()`. A number typed (unverified) on two old email accounts gets a 409 "sign in with your email".
+- **An optional email given at phone signup is verified** before it counts — otherwise anyone could attach someone else's address, or a manager's. Staff emails are refused there (400).
+- **`_resync_role()` ignores unverified emails**, so a phone-only account can never become staff. Staff are refused at every phone step (`_reject_staff`).
+- `User.mobile_verified` (new column, default false for all existing rows — correctly meaning "never proven"); `UserOut` exposes it.
+
+### Limits — and their honest limit
+
+The 60 s / 5-per-day checks run in our backend **before** the browser asks Firebase, and the screen shows a "Resend code in 60s" countdown. But Firebase is called from the browser with a public API key, so a determined attacker could skip our check and call Firebase directly. The real protection against SMS abuse is on Firebase's side and must stay on: **SMS region policy = India only**, the **API key restricted** to the site's domains (Google Cloud → Credentials), Firebase's own abuse limits, and a **billing budget alert**.
+
+### Frontend
+
+- `auth/phone-auth.service.ts`: loads `firebase/app` + `firebase/auth` **lazily** on first phone use (~130 kB chunk; the main bundle only holds the config), invisible reCAPTCHA, maps Firebase errors to plain messages. In **dev builds only**, `localStorage.bankapp_firebase_test_mode = '1'` sets `appVerificationDisabledForTesting` so automated tests can use the test numbers without reCAPTCHA.
+- `environments/environment*.ts`: `firebase` web config (public by design).
+- `account-page`: one "Email or mobile number" box (`parseIndianMobile()` accepts `98765 43210`, `+91 98765-43210`, `09876543210`); steps `start → (email) signup/otp` or `start → phone-otp → signed in | link (email code) | phone-signup (email optional) → otp`. Branch picker shared by both signup forms. Email-signup errors now show the backend's actual reason (e.g. mobile already registered).
+- `angular.json`: initial-bundle warning raised 600 → 650 kB (the sign-in panel grew; Firebase itself stays lazy).
+
+### Verified (2026-11-28)
+
+- **Backend, 46 checks** (stubbed Firebase): resend wait, 5/day, per-number, reset after 24 h; bad/foreign tokens; phone-only signup, proof replay refused, tampered proof; phone signup with email (verified via code), staff email refused, existing email refused; email account → phone → email-code link → same account, then direct; taken mobiles refused on email signup and phone signup; DB index refuses a duplicate; two legacy accounts → 409; manager/super manager numbers refused; email flow and manager dashboard unaffected.
+- **Browser, 19 checks against the real Firebase project** (test numbers, real ID tokens verified by our backend): mobile formats; SMS step + resend countdown; wrong SMS code; new number → signup with optional email → customer; DB shows one verified account; returning number goes straight in; email signup from the same box; linking with masked email hint, wrong email code refused, same account, then direct; taken mobile refused with reason; bad input message; backend 60 s wait shown. Plus: super manager email sign-in sees the phone-only customer; kiosk unaffected.
+- **Migration** on a copy of the local DB: 11 users, 3 loans, 5 deposits kept; column, index and `phone_otp_requests` table added.
+- **Not verified:** a real SMS to a real phone (needs the **Blaze** plan; see deployment).
+
 ## Change (2026-11-05, latest): kiosk call-back requests
 
 The Head Office kiosk (`/kiosk`, see docs/kiosk.md) lets visitors leave a name + mobile without signing in. These are **not accounts**: they go to a separate `callback_requests` table, never to `users`, and grant no access.

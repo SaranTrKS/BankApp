@@ -76,3 +76,13 @@ def run_migrations() -> None:
     if "pending_branch_code" not in existing_columns:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN pending_branch_code INTEGER"))
+    if "mobile_verified" not in existing_columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN mobile_verified BOOLEAN DEFAULT FALSE"))
+            conn.execute(text("UPDATE users SET mobile_verified = FALSE"))
+    # One account per verified mobile number. Partial unique index (SQLite and Postgres
+    # both support it): unverified numbers typed at signup may still repeat in old data.
+    with engine.begin() as conn:
+        conn.execute(
+            text("CREATE UNIQUE INDEX IF NOT EXISTS ux_users_verified_mobile ON users (mobile) WHERE mobile_verified")
+        )

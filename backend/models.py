@@ -39,6 +39,10 @@ class User(Base):
     # Managers: their branch, derived from their email on every sign-in.
     # Super managers: None. Staged in pending_branch_code like the fields above.
     branch_code = Column(Integer, nullable=True, index=True)
+    # True once someone proved they own `mobile` with a phone OTP. Only verified
+    # numbers can sign in, and a verified number belongs to at most one account
+    # (enforced in main.py and by a partial unique index — see database.py).
+    mobile_verified = Column(Boolean, nullable=False, default=False)
     pending_branch_code = Column(Integer, nullable=True)
     role = Column(String(20), nullable=False, default="customer")  # "customer" | "manager" | "super_manager"
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -126,3 +130,15 @@ class CallbackRequest(Base):
     @property
     def contacted_by_username(self) -> str | None:
         return self.contacted_by.username if self.contacted_by else None
+
+
+class PhoneOtpRequest(Base):
+    """One row per SMS code the site asked Firebase to send — used to enforce the
+    60-second resend wait and the 5-codes-per-day limit per number."""
+
+    __tablename__ = "phone_otp_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mobile = Column(String(15), nullable=False, index=True)
+    ip = Column(String(64), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

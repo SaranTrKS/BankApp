@@ -27,6 +27,7 @@ export interface UserOut {
   role: UserRole;
   branch_code: number | null;
   branch_name: string | null;
+  mobile_verified: boolean;
 }
 
 export interface SignupPayload {
@@ -35,4 +36,26 @@ export interface SignupPayload {
   mobile: string;
   email: string;
   branch_code: number;
+}
+
+/** Backend reply to the phone sign-in steps (see /auth/phone/* in backend/main.py). */
+export interface PhoneAuthResult {
+  /** signed_in: token fields set · confirm_email: number is on an existing email account, a code was
+   *  emailed to email_hint · new: show phone signup · verify_email: signup email needs its code. */
+  status: 'signed_in' | 'confirm_email' | 'new' | 'verify_email';
+  phone_proof: string | null;
+  email_hint: string | null;
+  access_token: string | null;
+  role: UserRole | null;
+  username: string | null;
+  branch_code: number | null;
+  branch_name: string | null;
+}
+
+export interface PhoneSignupPayload {
+  phone_proof: string;
+  full_name: string;
+  age: number;
+  branch_code: number;
+  email: string | null;
 }

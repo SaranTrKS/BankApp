@@ -1,4 +1,4 @@
-"""Email-OTP sign-in + role assignment configuration for this demo app.
+"""Sign-in (email OTP + Firebase phone OTP) and role assignment configuration.
 
 Fill in the Brevo values below before login will work — see
 docs/auth-and-manager.md for how to get them.
@@ -21,6 +21,14 @@ BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 # address) — Brevo rejects sending from an address it hasn't verified.
 FROM_EMAIL = "saranravali@gmail.com"
 FROM_NAME = "DCCB-VZM BankApp"
+
+# Firebase project used for phone (SMS) sign-in. Public, not a secret: the backend only
+# uses it to check that phone sign-in tokens were issued for this project.
+FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "dccb-vzm-bank")
+
+# Phone sign-in limits per mobile number (SMS costs money, unlike email).
+PHONE_RESEND_SECONDS = 60
+PHONE_CODES_PER_DAY = 5
 
 # Every address here becomes a super manager the next time they sign in.
 # Lowercase only — sign-in emails are lowercased before comparing.

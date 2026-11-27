@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, map, switchMap, tap } from 'rxjs';
+import { Observable, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AuthUser, SignupPayload, TokenResponse, UserOut, UserRole } from './models';
+import { AuthUser, PhoneAuthResult, PhoneSignupPayload, SignupPayload, TokenResponse, UserOut, UserRole } from './models';
 
 const API_BASE = environment.apiBase;
 const STORAGE_KEY = 'bankapp_token';
@@ -72,18 +72,44 @@ export class AuthService {
     return this.http.post(`${API_BASE}/auth/signup`, payload);
   }
 
-  /** Verifies the OTP and exchanges it for our own session. */
-  verifyOtp(email: string, otp: string): Observable<TokenResponse> {
-    return this.http.post<TokenResponse>(`${API_BASE}/auth/verify-otp`, { email, otp }).pipe(
-      tap((res) => {
-        this.tokenSignal.set(res.access_token);
-        localStorage.setItem(STORAGE_KEY, res.access_token);
-      }),
-      switchMap((res) =>
-        this.http
-          .get<UserOut>(`${API_BASE}/auth/me`)
-          .pipe(tap((user) => this.userSignal.set(toAuthUser(user))), map(() => res))
-      )
+  /** Verifies the emailed OTP and exchanges it for our own session. `phoneProof` finishes a phone signup that included an email. */
+  verifyOtp(email: string, otp: string, phoneProof: string | null = null): Observable<TokenResponse> {
+    return this.http
+      .post<TokenResponse>(`${API_BASE}/auth/verify-otp`, { email, otp, phone_proof: phoneProof })
+      .pipe(switchMap((res) => this.startSession(res.access_token, res)));
+  }
+
+  /** Backend check before Firebase sends an SMS: 60-second resend wait, 5 codes/day, staff use email. */
+  phoneStart(mobile: string): Observable<{ status: string; retry_after: number }> {
+    return this.http.post<{ status: string; retry_after: number }>(`${API_BASE}/auth/phone/start`, { mobile });
+  }
+
+  /** Exchanges a Firebase phone ID token; signs in straight away when the number is already verified on an account. */
+  phoneVerify(idToken: string): Observable<PhoneAuthResult> {
+    return this.http.post<PhoneAuthResult>(`${API_BASE}/auth/phone/verify`, { id_token: idToken }).pipe(switchMap((res) => this.maybeStart(res)));
+  }
+
+  /** Links a verified number to the existing email account it's on, using the code emailed to that account. */
+  phoneLink(phoneProof: string, otp: string): Observable<PhoneAuthResult> {
+    return this.http.post<PhoneAuthResult>(`${API_BASE}/auth/phone/link`, { phone_proof: phoneProof, otp }).pipe(switchMap((res) => this.maybeStart(res)));
+  }
+
+  /** New customer after phone verification. Signs in directly unless an email was given (then it needs its code). */
+  phoneSignup(payload: PhoneSignupPayload): Observable<PhoneAuthResult> {
+    return this.http.post<PhoneAuthResult>(`${API_BASE}/auth/phone/signup`, payload).pipe(switchMap((res) => this.maybeStart(res)));
+  }
+
+  private maybeStart(res: PhoneAuthResult): Observable<PhoneAuthResult> {
+    return res.status === 'signed_in' && res.access_token ? this.startSession(res.access_token, res) : of(res);
+  }
+
+  /** Stores our JWT and loads the profile — the one way every sign-in path starts a session. */
+  private startSession<T>(token: string, result: T): Observable<T> {
+    this.tokenSignal.set(token);
+    localStorage.setItem(STORAGE_KEY, token);
+    return this.http.get<UserOut>(`${API_BASE}/auth/me`).pipe(
+      tap((user) => this.userSignal.set(toAuthUser(user))),
+      map(() => result)
     );
   }
 
