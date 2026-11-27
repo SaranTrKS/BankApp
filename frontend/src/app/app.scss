@@ -11,10 +11,16 @@
   gap: 0.7rem;
 }
 
+// The official logo is green on white, so on the green header it sits on a white badge.
 .brand__logo {
-  width: 42px;
-  height: 42px;
+  width: 52px;
+  height: 52px;
   flex-shrink: 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: #ffffff;
+  object-fit: contain;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .brand__text {

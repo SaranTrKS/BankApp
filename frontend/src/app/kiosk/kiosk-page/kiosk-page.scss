@@ -51,11 +51,14 @@ button {
   align-items: center;
   gap: 18px;
 
-  svg {
-    width: 64px;
-    height: 64px;
-    color: k.$accent;
-    filter: drop-shadow(0 0 14px rgba(k.$accent, 0.5));
+  .bar__logo {
+    width: 72px;
+    height: 72px;
+    padding: 5px;
+    border-radius: 16px;
+    background: #ffffff;
+    object-fit: contain;
+    box-shadow: 0 0 18px rgba(k.$accent, 0.35);
   }
 }
 

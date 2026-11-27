@@ -8,10 +8,7 @@ import { KIOSK_TEXT } from '../kiosk-text';
   template: `
     <button type="button" class="attract" (click)="start.emit()">
       <span class="attract__top">
-        <svg class="attract__logo" viewBox="0 0 100 100" aria-hidden="true">
-          <polygon points="50,8 92,88 8,88" fill="none" stroke="currentColor" stroke-width="5" />
-          <path d="M50 45 C40 45 34 55 38 65 C42 63 46 60 50 55 C54 60 58 63 62 65 C66 55 60 45 50 45 Z" fill="currentColor" />
-        </svg>
+        <img class="attract__logo" src="brand/dccb-logo.png" alt="DCCB Vizianagaram logo" width="150" height="150" />
         <span class="attract__brand">
           <span class="attract__bank">DCCB – VZM</span>
           <span class="attract__since">The Vizianagaram District Co-operative Central Bank · Since 1916</span>

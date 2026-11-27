@@ -28,6 +28,7 @@ BankApp/
     requirements.txt
     venv/               (gitignored; local dev SQLite file is backend/bankapp.db, also gitignored)
   frontend/
+    public/brand/, public/favicon-*.png          Official DCCB logo (cropped from Documents/DCCB_LOGO.jpg: dccb-logo.png 256px, icon-192.png) + browser-tab icons. The logo is green on white, so on green/dark backgrounds (site header, kiosk) it sits on a white rounded badge
     vercel.json                                  Vercel build/output config + SPA rewrite so client-side routes don't 404 on refresh
     src/app/
       app.ts / app.html / app.scss              Shell: DCCB-VZM header, green theme; renders account-page + <router-outlet>; on /kiosk renders only the outlet (no header, no sign-in, no session wait)
@@ -79,7 +80,7 @@ BankApp/
     deployment.md           How to deploy: frontend on Vercel, backend on Render, step-by-step
     kiosk.md                Kiosk mode: screens, reset/no-links rules, call-back API + spam guards, Chrome kiosk-mode setup, what to change where
     branches.md             Reference data: DCCB-VZM's 25 branches (name, code, email), transcribed from Documents/*.png. Not used by any feature yet
-  Documents/                Source scans: braches_1.png, branches_2.png (branch list)
+  Documents/                Source files: braches_1.png, branches_2.png (branch list scans); DCCB_LOGO.jpg (official bank logo, original)
   README.md              Beginner-friendly install (git/Python/Node/Angular) + setup + run instructions
   render.yaml             Render Blueprint: bankapp-db (free Postgres) + bankapp-backend web service and its env vars (see docs/deployment.md)
 ```
