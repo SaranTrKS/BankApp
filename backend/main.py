@@ -524,6 +524,47 @@ def list_customers(
     return query.order_by(models.User.username).all()
 
 
+def _visible_customer(db: Session, manager: models.User, customer_id: int) -> models.User:
+    """A customer this manager may see — same rule as /manager/customers. Others are a 404,
+    so a branch manager can't even learn that another branch's customer exists."""
+    customer = db.query(models.User).filter(models.User.id == customer_id, models.User.role == "customer").first()
+    if customer is None or (manager.role != "super_manager" and customer.branch_code != manager.branch_code):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
+    return customer
+
+
+@app.get("/manager/customers/{customer_id}/contacts", response_model=list[schemas.CustomerContactOut])
+def list_customer_contacts(
+    customer_id: int,
+    db: Session = Depends(get_db),
+    manager: models.User = Depends(auth.require_manager),
+):
+    """The call history, newest first — including calls logged at a previous branch."""
+    return _visible_customer(db, manager, customer_id).contacts
+
+
+@app.post("/manager/customers/{customer_id}/contacts", response_model=schemas.CustomerContactOut, status_code=201)
+def add_customer_contact(
+    customer_id: int,
+    payload: schemas.CustomerContactCreate,
+    db: Session = Depends(get_db),
+    manager: models.User = Depends(auth.require_manager),
+):
+    customer = _visible_customer(db, manager, customer_id)
+    note = (payload.note or "").strip() or None
+    entry = models.CustomerContact(
+        customer_id=customer.id,
+        manager_id=manager.id,
+        outcome=payload.outcome,
+        note=note,
+        branch_code=customer.branch_code,
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return entry
+
+
 # ---------------------------------------------------------------------------
 # Kiosk call-back requests (no sign-in) — see docs/kiosk.md
 # ---------------------------------------------------------------------------

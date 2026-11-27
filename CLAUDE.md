@@ -59,6 +59,7 @@ BankApp/
         loan-application-page/                    "Apply for a Loan" dropdown + form (login-gated)
       manager/
         models.ts, manager.service.ts             CustomerSummary types + GET /manager/customers
+        customer-contacts/                        Call log inside an expanded customer row: outcome + notes -> Save call; append-only history (GET/POST /manager/customers/{id}/contacts)
         callback-requests/                        Dashboard tab: kiosk call-back requests (New/Contacted/All, unverified-mobile tag, Mark contacted / Re-open, emits new-count for the tab badge)
         manager-dashboard/                        Routed page at /manager (not a dropdown), tabs Customers | Call-back requests: customer table (age, mobile, email, counts), expandable per-row to that customer's loan + deposit applications. Branch manager: own branch only. Super manager: all branches + Branch column + branch filter with per-branch counts
       kiosk/                                     Login-free touchscreen mode (see docs/kiosk.md)

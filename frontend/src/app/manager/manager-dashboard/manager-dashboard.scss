@@ -135,6 +135,42 @@ th {
   background: var(--background);
 }
 
+.stat--button {
+  font: inherit;
+  cursor: pointer;
+  border-color: #ffd8a8;
+}
+
+.stat--on {
+  background: #fff4e5;
+  border-color: #ffa94d;
+}
+
+.follow {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.follow--done {
+  background: #e8f5e9;
+  color: var(--primary-dark);
+}
+
+.follow--todo {
+  background: #fff4e5;
+  color: #8a5300;
+}
+
+.follow__meta {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
 .moved-tag {
   display: block;
   margin-top: 0.15rem;

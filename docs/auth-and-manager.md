@@ -11,6 +11,17 @@
 - Managers get a genuinely **separate page** (route `/manager`, not just a dropdown mixed into the customer page) listing customers with age/mobile/email/branch and any loans/deposits they've applied for, expandable per customer. A branch manager sees only their branch; a super manager sees all branches with a filter.
 - Regular customers cannot see the manager page or other users' applications (route-guarded client-side, and 403'd server-side).
 
+## Change (2026-11-28, latest): call log for registered customers
+
+Managers can record their calls to registered customers (people who signed in and applied), to keep track of follow-ups.
+
+- **Data:** new append-only table `customer_contacts` (`customer_id`, `manager_id`, `outcome`, optional `note` ≤ 1000 chars, the customer's `branch_code` at the time, naive-UTC `created_at`). Outcomes: `spoke`, `no_answer`, `call_back`, `will_visit`, `completed`, `not_interested` (labels in `frontend/.../manager/models.ts`, same list as `schemas.ContactOutcome`). Entries are never edited or deleted, so it's a trustworthy history.
+- **API:** `GET` / `POST /manager/customers/{id}/contacts`, scoped by `_visible_customer()` — the same rule as `/manager/customers` (branch manager: own branch only, others → 404; super manager: all). `CustomerSummary` gains `contact_count`, `last_contacted_at`, `last_contact_outcome`.
+- **Dashboard:** new **Follow-up** column ("Not contacted yet", or the last outcome + date + number of calls); a **Not contacted yet** stat card that toggles a filter; expanding a customer shows the **Call log** (newest first, with outcome badge, date, manager and branch) and a form (outcome + notes → Save call), in `manager/customer-contacts/`.
+- **Branch moves:** the history follows the customer; after a branch change the new manager sees all earlier calls (each labelled with the branch it was logged at) and the old manager loses access.
+- Separate from kiosk **call-back requests** (anonymous, Contacted/Re-open on the Call-back requests tab).
+- **Verified:** 20 backend checks (log with/without notes, ordering, summary fields, validation, other-branch 404, customer 403, super manager, history follows a branch move) + 15 browser checks (follow-up column, stat/filter, empty log, outcome required, two calls saved newest-first with note/manager/branch, form reset, row + count update live, survives reload). Phone and branch-change suites re-run: all pass.
+
 ## Change (2026-11-28, later): customers can change their branch
 
 Reverses the earlier "customers can't change their branch" assumption, at the user's request.

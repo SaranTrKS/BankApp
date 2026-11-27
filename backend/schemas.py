@@ -181,6 +181,9 @@ class CustomerSummary(BaseModel):
     deposit_applications: list[CustomerDepositApplicationSummary]
     previous_branch_name: str | None = None
     branch_changed_at: datetime | None = None
+    contact_count: int = 0
+    last_contacted_at: datetime | None = None
+    last_contact_outcome: str | None = None
 
 
 class CallbackRequestCreate(BaseModel):
@@ -217,3 +220,24 @@ class CallbackRequestOut(BaseModel):
 
 class CallbackStatusUpdate(BaseModel):
     status: Literal["new", "contacted"]
+
+
+ContactOutcome = Literal["spoke", "no_answer", "call_back", "will_visit", "completed", "not_interested"]
+
+
+class CustomerContactCreate(BaseModel):
+    outcome: ContactOutcome
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class CustomerContactOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    outcome: str
+    note: str | None
+    created_at: datetime
+    manager_username: str | None
+    branch_code: int | None
+    branch_name: str | None
+

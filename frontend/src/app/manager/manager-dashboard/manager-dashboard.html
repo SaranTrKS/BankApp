@@ -29,10 +29,20 @@
         <p class="muted">Customers who chose this branch, with their contact details and any loans or deposits they've applied for.</p>
       }
       <div class="stats">
-        <div class="stat"><span class="stat__value">{{ visibleCustomers().length }}</span><span class="stat__label">Registered Customers</span></div>
+        <div class="stat"><span class="stat__value">{{ branchCustomers().length }}</span><span class="stat__label">Registered Customers</span></div>
         <div class="stat"><span class="stat__value">{{ applicantCount() }}</span><span class="stat__label">Have Applied</span></div>
         <div class="stat"><span class="stat__value">{{ totalLoans() }}</span><span class="stat__label">Loan Applications</span></div>
         <div class="stat"><span class="stat__value">{{ totalDeposits() }}</span><span class="stat__label">Deposit Applications</span></div>
+        <button
+          type="button"
+          class="stat stat--button"
+          [class.stat--on]="followUpFilter() === 'not_contacted'"
+          (click)="followUpFilter.set(followUpFilter() === 'not_contacted' ? 'all' : 'not_contacted')"
+          [attr.aria-pressed]="followUpFilter() === 'not_contacted'"
+        >
+          <span class="stat__value">{{ notContactedCount() }}</span>
+          <span class="stat__label">{{ followUpFilter() === 'not_contacted' ? 'Not contacted yet — showing only these' : 'Not contacted yet' }}</span>
+        </button>
       </div>
     </div>
 
@@ -59,6 +69,7 @@
               }
               <th>Loans</th>
               <th>Deposits</th>
+              <th>Follow-up</th>
             </tr>
           </thead>
           <tbody>
@@ -82,6 +93,14 @@
                 }
                 <td>{{ customer.loan_applications.length }}</td>
                 <td>{{ customer.deposit_applications.length }}</td>
+                <td>
+                  @if (customer.contact_count) {
+                    <span class="follow follow--done">{{ outcomeLabel(customer.last_contact_outcome) }}</span>
+                    <span class="follow__meta">{{ formatShortDate(customer.last_contacted_at!) }} · {{ customer.contact_count }} {{ customer.contact_count === 1 ? 'call' : 'calls' }}</span>
+                  } @else {
+                    <span class="follow follow--todo">Not contacted yet</span>
+                  }
+                </td>
               </tr>
               @if (expandedCustomerId() === customer.id) {
                 <tr class="detail-row">
@@ -150,13 +169,23 @@
                       @if (!customer.loan_applications.length && !customer.deposit_applications.length) {
                         <p class="muted">No applications yet — registered as a customer, hasn't applied for anything.</p>
                       }
+                      <app-customer-contacts
+                        [customerId]="customer.id"
+                        (logged)="onContactLogged(customer.id, $event)"
+                      ></app-customer-contacts>
                     </div>
                   </td>
                 </tr>
               }
             } @empty {
               <tr>
-                <td [attr.colspan]="columnCount()" class="muted">No customers have registered for {{ isSuperManager() && branchFilter() === 'all' ? 'any branch' : 'this branch' }} yet.</td>
+                <td [attr.colspan]="columnCount()" class="muted">
+                  @if (followUpFilter() === 'not_contacted' && branchCustomers().length) {
+                    Everyone here has been contacted.
+                  } @else {
+                    No customers have registered for {{ isSuperManager() && branchFilter() === 'all' ? 'any branch' : 'this branch' }} yet.
+                  }
+                </td>
               </tr>
             }
           </tbody>

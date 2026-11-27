@@ -5,7 +5,8 @@ import { BranchService } from '../../branches/branch.service';
 import { Branch } from '../../branches/models';
 import { formatInr } from '../../deposit-schemes/calculators';
 import { CallbackRequests } from '../callback-requests/callback-requests';
-import { CustomerSummary } from '../models';
+import { CustomerContacts } from '../customer-contacts/customer-contacts';
+import { CustomerContact, CustomerSummary, outcomeLabel } from '../models';
 import { ManagerService } from '../manager.service';
 
 /** 'all', a branch code, or 'none' for customers who signed up before branches existed. */
@@ -19,7 +20,7 @@ interface BranchFilterOption {
 @Component({
   selector: 'app-manager-dashboard',
   standalone: true,
-  imports: [FormsModule, CallbackRequests],
+  imports: [FormsModule, CallbackRequests, CustomerContacts],
   templateUrl: './manager-dashboard.html',
   styleUrl: './manager-dashboard.scss',
 })
@@ -41,18 +42,24 @@ export class ManagerDashboard implements OnInit {
   customers = signal<CustomerSummary[]>([]);
   branches = signal<Branch[]>([]);
   branchFilter = signal<BranchFilter>('all');
+  /** "Not contacted yet" narrows the table to customers nobody has called. */
+  followUpFilter = signal<'all' | 'not_contacted'>('all');
   expandedCustomerId = signal<number | null>(null);
 
-  visibleCustomers = computed(() => {
+  branchCustomers = computed(() => {
     const filter = this.branchFilter();
     if (filter === 'all') return this.customers();
     if (filter === 'none') return this.customers().filter((c) => c.branch_code === null);
     return this.customers().filter((c) => c.branch_code === filter);
   });
+  visibleCustomers = computed(() =>
+    this.followUpFilter() === 'not_contacted' ? this.branchCustomers().filter((c) => !c.contact_count) : this.branchCustomers()
+  );
+  notContactedCount = computed(() => this.branchCustomers().filter((c) => !c.contact_count).length);
 
-  totalLoans = computed(() => this.visibleCustomers().reduce((sum, c) => sum + c.loan_applications.length, 0));
-  totalDeposits = computed(() => this.visibleCustomers().reduce((sum, c) => sum + c.deposit_applications.length, 0));
-  applicantCount = computed(() => this.visibleCustomers().filter(hasApplied).length);
+  totalLoans = computed(() => this.branchCustomers().reduce((sum, c) => sum + c.loan_applications.length, 0));
+  totalDeposits = computed(() => this.branchCustomers().reduce((sum, c) => sum + c.deposit_applications.length, 0));
+  applicantCount = computed(() => this.branchCustomers().filter(hasApplied).length);
 
   /** Filter dropdown entries, each with that branch's customer/applicant counts. */
   filterOptions = computed<BranchFilterOption[]>(() => {
@@ -70,7 +77,7 @@ export class ManagerDashboard implements OnInit {
     return options;
   });
 
-  columnCount = computed(() => (this.isSuperManager() ? 9 : 8));
+  columnCount = computed(() => (this.isSuperManager() ? 10 : 9));
 
   formatInr = formatInr;
 
@@ -103,6 +110,19 @@ export class ManagerDashboard implements OnInit {
   formatDate(iso: string): string {
     return new Date(iso).toLocaleString('en-IN');
   }
+
+  /** Keep the row's Follow-up column in step with a call just logged in the expanded panel. */
+  onContactLogged(customerId: number, entry: CustomerContact): void {
+    this.customers.update((rows) =>
+      rows.map((c) =>
+        c.id === customerId
+          ? { ...c, contact_count: c.contact_count + 1, last_contacted_at: entry.created_at, last_contact_outcome: entry.outcome }
+          : c
+      )
+    );
+  }
+
+  outcomeLabel = outcomeLabel;
 
   formatShortDate(iso: string): string {
     // Stored as naive UTC by the backend.

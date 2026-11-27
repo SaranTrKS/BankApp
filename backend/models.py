@@ -53,6 +53,13 @@ class User(Base):
 
     loan_applications = relationship("LoanApplication", back_populates="user")
     deposit_applications = relationship("DepositApplication", back_populates="user")
+    # Manager call log for this customer, newest first.
+    contacts = relationship(
+        "CustomerContact",
+        foreign_keys="CustomerContact.customer_id",
+        back_populates="customer",
+        order_by=lambda: (CustomerContact.created_at.desc(), CustomerContact.id.desc()),
+    )
 
     @property
     def branch_name(self) -> str | None:
@@ -61,6 +68,18 @@ class User(Base):
     @property
     def previous_branch_name(self) -> str | None:
         return branches.branch_name(self.previous_branch_code)
+
+    @property
+    def contact_count(self) -> int:
+        return len(self.contacts)
+
+    @property
+    def last_contacted_at(self) -> datetime | None:
+        return self.contacts[0].created_at if self.contacts else None
+
+    @property
+    def last_contact_outcome(self) -> str | None:
+        return self.contacts[0].outcome if self.contacts else None
 
 
 class LoanApplication(Base):
@@ -150,3 +169,33 @@ class PhoneOtpRequest(Base):
     mobile = Column(String(15), nullable=False, index=True)
     ip = Column(String(64), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class CustomerContact(Base):
+    """One call (or attempt) a manager made to a registered customer, with notes.
+    Append-only: entries are never edited or deleted, so it works as a call history.
+    created_at is naive UTC, like the other manager-side timestamps."""
+
+    __tablename__ = "customer_contacts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    manager_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # spoke | no_answer | call_back | will_visit | completed | not_interested
+    outcome = Column(String(30), nullable=False)
+    note = Column(Text, nullable=True)
+    # The customer's branch when the call was logged (they may move later).
+    branch_code = Column(Integer, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    customer = relationship("User", foreign_keys=[customer_id], back_populates="contacts")
+    manager = relationship("User", foreign_keys=[manager_id])
+
+    @property
+    def manager_username(self) -> str | None:
+        return self.manager.username if self.manager else None
+
+    @property
+    def branch_name(self) -> str | None:
+        return branches.branch_name(self.branch_code)
+

@@ -190,6 +190,7 @@ To stop either one, click into its window and press `Ctrl + C`.
   - **Email you've used before**: a code is sent straight away — enter it and click **Verify & Sign in**.
 - Once signed in, you can apply for deposits and loans.
 - **Branch manager** (a branch email such as `bbl202@dccbvzm.org`): just enter the email and the code — no signup form. You land on the **Manager Dashboard** showing only your branch's customers, with their contact details and anything they've applied for.
+- **Keeping track of calls:** managers click a customer's row to open the **Call log**, choose what happened (spoke, no answer, call back later, will visit, completed, not interested), add notes and click **Save call**. The **Follow-up** column and the **Not contacted yet** filter show who still needs a call.
 - **Super manager** (an email in `SUPER_MANAGER_EMAILS` in `backend/manager_config.py`): same dashboard, but for **all branches**, with a Branch column and a filter showing each branch's customer counts.
 - If an error mentions email sign-in isn't configured, `BREVO_API_KEY` wasn't set in the backend window before `uvicorn` started (see Parts 3 and 4).
 - If the code email never arrives, look in the backend window for a line starting `ERROR: Brevo rejected the send`. `Key not found` means you used an SMTP key instead of an `xkeysib-` API key.

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { CallbackRequestRow, CallbackStatus, CustomerSummary } from './models';
+import { CallbackRequestRow, CallbackStatus, ContactOutcome, CustomerContact, CustomerSummary } from './models';
 
 const API_BASE = environment.apiBase;
 
@@ -12,6 +12,15 @@ export class ManagerService {
 
   getCustomers(): Observable<CustomerSummary[]> {
     return this.http.get<CustomerSummary[]>(`${API_BASE}/manager/customers`);
+  }
+
+  /** A customer's call log, newest first (backend limits a branch manager to their own branch). */
+  getContacts(customerId: number): Observable<CustomerContact[]> {
+    return this.http.get<CustomerContact[]>(`${API_BASE}/manager/customers/${customerId}/contacts`);
+  }
+
+  addContact(customerId: number, payload: { outcome: ContactOutcome; note: string | null }): Observable<CustomerContact> {
+    return this.http.post<CustomerContact>(`${API_BASE}/manager/customers/${customerId}/contacts`, payload);
   }
 
   /** Kiosk call-back requests; the backend limits a branch manager to their own branch. */
