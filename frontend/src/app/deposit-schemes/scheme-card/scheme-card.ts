@@ -3,6 +3,7 @@ import { AuthService } from '../../auth/auth.service';
 import { buildSchemeGrowthSeries, formatInr, formatTenure, schemeRate } from '../calculators';
 import { ChartLine } from '../chart-line/chart-line';
 import { ThankYouService } from '../../shared/thank-you/thank-you.service';
+import { ThemeService } from '../../shared/theme.service';
 import { DepositApplicationService } from '../deposit-application.service';
 import { CustomerType, DepositScheme } from '../models';
 
@@ -26,6 +27,8 @@ export class SchemeCard implements OnInit {
   private auth = inject(AuthService);
   private depositService = inject(DepositApplicationService);
   private thankYou = inject(ThankYouService);
+  /** Chart colours follow the light/dark switch. */
+  isDark = inject(ThemeService).isDark;
 
   isLoggedIn = this.auth.isLoggedIn;
   applying = signal(false);

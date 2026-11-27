@@ -188,6 +188,7 @@ To stop either one, click into its window and press `Ctrl + C`.
   - Bank staff (branch managers, super managers) always sign in with their **email**.
   - **New email**: you'll be asked for your full name, age, mobile number and **branch**, then a code is sent to that email — enter it and click **Verify & Sign in**. If your browser asks to use your location, allowing it lists the nearest branches first (your location stays in your browser). The **📍 Map** link shows the chosen branch on Google Maps.
   - **Email you've used before**: a code is sent straight away — enter it and click **Verify & Sign in**.
+- Use the **☀️ Light / 🌙 Dark** button at the top right to switch the website's look; your browser remembers the choice.
 - Once signed in, you can apply for deposits and loans. After each application a **Thank you** popup confirms it, gives a reference number, and tells you that your branch will call you back.
 - **Branch manager** (a branch email such as `bbl202@dccbvzm.org`): just enter the email and the code — no signup form. You land on the **Manager Dashboard** showing only your branch's customers, with their contact details and anything they've applied for.
 - **Keeping track of calls:** managers click a customer's row to open the **Call log**, choose what happened (spoke, no answer, call back later, will visit, completed, not interested), add notes and click **Save call**. The **Follow-up** column and the **Not contacted yet** filter show who still needs a call.

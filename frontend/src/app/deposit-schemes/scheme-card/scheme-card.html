@@ -44,7 +44,7 @@
     <div class="ladder-note">The rate depends on the period — point at the chart to see the value at any time up to 10 years.</div>
   }
 
-  <app-chart-line [points]="growthPoints() ?? []" color="#69f0ae" [dark]="true"></app-chart-line>
+  <app-chart-line [points]="growthPoints() ?? []" [color]="isDark() ? '#69f0ae' : '#1b5e20'" [dark]="isDark()"></app-chart-line>
 
   <div class="maturity">
     <span class="maturity__label">Maturity Value</span>

@@ -33,6 +33,11 @@ export class StageBarChart implements AfterViewInit, OnChanges, OnDestroy {
   private chart?: Chart;
 
   ngAfterViewInit(): void {
+    this.build();
+  }
+
+  /** (Re)creates the chart — also when the theme switches, since colours are fixed at creation. */
+  private build(): void {
     this.chart = new Chart(this.canvasRef.nativeElement, {
       type: 'bar',
       data: {
@@ -79,6 +84,11 @@ export class StageBarChart implements AfterViewInit, OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.chart) return;
+    if (changes['dark'] || changes['color'] || changes['large']) {
+      this.chart.destroy();
+      this.build();
+      return;
+    }
     if (changes['stages']) {
       this.chart.data.labels = this.stages.map((s) => s.label);
       this.chart.data.datasets[0].data = this.stages.map((s) => s.investment);

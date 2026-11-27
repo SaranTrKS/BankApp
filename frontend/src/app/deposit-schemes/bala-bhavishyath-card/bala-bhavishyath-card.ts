@@ -7,6 +7,7 @@ import {
   formatInr,
 } from '../calculators';
 import { ThankYouService } from '../../shared/thank-you/thank-you.service';
+import { ThemeService } from '../../shared/theme.service';
 import { DepositApplicationService } from '../deposit-application.service';
 import { StageBarChart } from '../stage-bar-chart/stage-bar-chart';
 
@@ -32,6 +33,8 @@ export class BalaBhavishyathCard {
   private auth = inject(AuthService);
   private depositService = inject(DepositApplicationService);
   private thankYou = inject(ThankYouService);
+  /** Chart colours follow the light/dark switch. */
+  isDark = inject(ThemeService).isDark;
 
   isLoggedIn = this.auth.isLoggedIn;
   applying = signal(false);

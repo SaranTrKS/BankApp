@@ -1,7 +1,7 @@
 @if (isKiosk()) {
   <router-outlet></router-outlet>
 } @else {
-  <div class="shell" [class.theme-dark]="!isManagerPage()">
+  <div class="shell" [class.theme-dark]="useDark()">
   <header class="site-header">
     <div class="brand">
       <img class="brand__logo" src="brand/dccb-logo.png" alt="DCCB Vizianagaram logo" width="52" height="52" />
@@ -9,6 +9,18 @@
         <span class="brand__name">DCCB &ndash; VZM</span>
         <span class="brand__tagline">మీ భవిష్యత్తుకు భరోసా &middot; Since 1916</span>
       </div>
+      @if (!isManagerPage()) {
+        <button
+          type="button"
+          class="theme-toggle"
+          (click)="theme.toggle()"
+          [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+          [title]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+        >
+          <span aria-hidden="true">{{ theme.isDark() ? '☀️' : '🌙' }}</span>
+          {{ theme.isDark() ? 'Light' : 'Dark' }}
+        </button>
+      }
     </div>
   </header>
 

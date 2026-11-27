@@ -19,6 +19,7 @@
   --danger-bg: #fdecea;
   --input-bg: #ffffff;
   --accent: #2e7d32;
+  --hero-fade: #f4f9f4;
 }
 
 // Futuristic dark look for the customer-facing pages (header, sign-in, deposits, loans,
@@ -44,6 +45,7 @@
   --danger-bg: rgba(255, 82, 82, 0.14);
   --input-bg: rgba(255, 255, 255, 0.06);
   --accent: #69f0ae;
+  --hero-fade: #06180d;
 
   min-height: 100vh;
   color: var(--text);
