@@ -52,7 +52,7 @@ BankApp/
         chart-line/                               Chart.js line-chart wrapper (standard scheme cards); [dark] input for the kiosk
         stage-bar-chart/                          Chart.js grouped bar-chart wrapper (Investment vs Maturity per stage); [dark] input for the kiosk
         scheme-card/                              Customer-type toggle + tenure slider (ladder only) + line chart + maturity value + Apply button; amount comes in via [globalAmount], clamped to the scheme's own range
-        bala-bhavishyath-card/                    Dedicated card for the 21yr/3-stage children's scheme (not in DEPOSIT_SCHEMES — doesn't fit the shared model); amount also comes in via [globalAmount], clamped to its 1,000-10,000 installment range
+        bala-bhavishyath-card/                    Dedicated card for the 21yr/3-stage children's scheme (not in DEPOSIT_SCHEMES — doesn't fit the shared model); amount also comes in via [globalAmount], clamped to its 500-10,000 installment range (minimum lowered from 1,000 on 2026-11-28)
         deposit-schemes-page/                     "Deposit Schemes" dropdown: one shared "Deposit Amount" field feeding every card, the standard grid, and the Bala Bhavishyath section below it
       loan-application/
         models.ts, loan-application.service.ts

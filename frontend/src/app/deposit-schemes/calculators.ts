@@ -123,7 +123,8 @@ export interface StageBreakdown {
 }
 
 export const BALA_BHAVISHYATH_RATE = 7.31;
-export const BALA_BHAVISHYATH_MIN_MONTHLY = 1000;
+// Minimum lowered from ₹1,000 to ₹500 on 2026-11-28 at the bank's request.
+export const BALA_BHAVISHYATH_MIN_MONTHLY = 500;
 export const BALA_BHAVISHYATH_MAX_MONTHLY = 10000;
 const RD_STAGE_MONTHS = 84; // 7 years
 const CTD_STAGE_DAYS = 7 * DAYS_PER_YEAR;

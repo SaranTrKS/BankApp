@@ -14,7 +14,7 @@ A login-free, touch-only version of the site for a touchscreen standing in a bra
 | Home | 4 tiles (Deposits, Loans, Children's Savings, Our Branches) + Request a call back + Continue on your phone + About the bank. |
 | Deposits | The same 8 schemes as the main site. Pick one → big number pad for the amount (plus quick-pick chips), age group (Below 60 / Senior 60+ / Super Senior 80+), period chips for the Term Deposit ladder, live chart, "You will get ₹…". "I'm interested — call me" (sticky at the bottom) opens the call-back form with the scheme and amount filled in. |
 | Loans | The 8 loan categories with an icon and a one-line description, each with "Call me about this". No rates (the bank doesn't publish them). |
-| Children's Savings | Bala Bhavishyath Nidhi: monthly-deposit chips (₹1,000–₹10,000), 3-stage chart, final maturity. |
+| Children's Savings | Bala Bhavishyath Nidhi: monthly-deposit chips (₹500–₹10,000), 3-stage chart, final maturity. |
 | Our Branches | All 25, Head Office first ("You are here"), then nearest first by straight-line distance. Tap one → a QR code that opens it in Google Maps on the visitor's phone. |
 | Request a call back | Name (on-screen A–Z keyboard), mobile (number pad, max 10 digits), topic if not already known, consent tick box. Then "Thank you" for 8 s and the kiosk resets itself. |
 | Continue on your phone | QR code for the main site, where the visitor can sign in and actually apply. |

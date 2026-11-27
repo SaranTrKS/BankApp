@@ -72,7 +72,7 @@ Built and verified. Files:
 The original `rd-bb-nidhi` entry in `DEPOSIT_SCHEMES` was a guess (generic 1-year RD at 7.31%) made without source material for what "BB Nidhi" actually was. The user later supplied the actual DCCB-VZM poster for it: **Bala Bhavishyath Nidhi**, a children's savings product (ages 0–18) with a 21-year, 3-stage structure, not a simple 1-year RD. It has been removed from the generic scheme grid and rebuilt as its own dedicated component, since its shape doesn't fit the `DepositScheme` model (single calc type, single tenure) used by every other card.
 
 **Real scheme structure (from the poster):**
-- Monthly deposit ₹1,000–₹10,000, for children 0–18 years (primarily targeted at 0–6 years)
+- Monthly deposit **₹500**–₹10,000 (the poster says ₹1,000; minimum lowered to ₹500 on 2026-11-28 at the user's request), for children 0–18 years (primarily targeted at 0–6 years)
 - **Stage 1 (years 1–7):** paid in as a Recurring Deposit — 84 monthly installments
 - **Stage 2 (years 8–14):** the matured RD lump sum rolls into a 7-year CTD (cumulative/compound term deposit) — no new money added
 - **Stage 3 (years 15–21):** that CTD auto-renews for another 7 years — maturity paid out after year 21
@@ -82,7 +82,7 @@ The original `rd-bb-nidhi` entry in `DEPOSIT_SCHEMES` was a guess (generic 1-yea
 **Implementation** (`frontend/src/app/deposit-schemes/`):
 - `calculators.ts` — `buildBalaBhavishyathStages(monthlyDeposit)` computes all 3 stages: RD maturity via `rdMaturity`, then two successive `fdMaturity` compounding passes (7 years = 2555 days each) since a CTD is just a lump-sum FD.
 - `stage-bar-chart/` — a new Chart.js **grouped bar chart** component (Investment vs. Maturity per stage), chosen over the line/area charts used elsewhere because this scheme's value doesn't grow smoothly — it jumps at 3 discrete milestones, and a bar comparison mirrors the poster's own "Scheme Calculation (Illustration)" table far better than a smoothed curve would.
-- `bala-bhavishyath-card/` — the dedicated full-width card: scheme facts (age range, deposit range, lock-in, maturity timing, rate), a monthly-deposit slider (₹1,000–₹10,000), the bar chart, an exact per-stage table (mirroring the poster), final maturity value, and the same "Apply for this Deposit" flow as other cards (`customer_type` sent as `'normal'` since this scheme has no senior-citizen tiers — it's a children's product).
+- `bala-bhavishyath-card/` — the dedicated full-width card: scheme facts (age range, deposit range, lock-in, maturity timing, rate), the monthly deposit (from the page's shared amount field, clamped to ₹500–₹10,000), the bar chart, an exact per-stage table (mirroring the poster), final maturity value, and the same "Apply for this Deposit" flow as other cards (`customer_type` sent as `'normal'` since this scheme has no senior-citizen tiers — it's a children's product).
 - Rendered as its own section below the main 3-column grid in `deposit-schemes-page.html`, not inside it — visually and structurally separate since a uniform-card grid doesn't fit a 3-stage product.
 
 **Side fix, discovered via this validation:** `rdMaturity()` previously used a monthly-compounding approximation that was ~0.2% off from real bank figures. Replaced with the standard quarterly-compounding RD formula (`i = r/4`, `quarters = months/3`), which matches the poster's numbers to ~0.04%. This also improves accuracy for the existing SPL RD 1/2/3-year cards, not just the new scheme.

@@ -10,7 +10,7 @@ import { StageBarChart } from '../../deposit-schemes/stage-bar-chart/stage-bar-c
 import { CallbackInterest } from '../callback.service';
 import { KIOSK_TEXT } from '../kiosk-text';
 
-const MONTHLY_CHOICES = [1000, 2000, 3000, 5000, 7500, 10000];
+const MONTHLY_CHOICES = [500, 1000, 2000, 5000, 7500, 10000];
 
 /** Bala Bhavishyath Nidhi on the kiosk — same stages/formula as the main site's card. */
 @Component({
