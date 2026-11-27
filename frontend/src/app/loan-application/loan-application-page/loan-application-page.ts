@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../auth/auth.service';
+import { ThankYouService } from '../../shared/thank-you/thank-you.service';
 import { LoanApplicationService } from '../loan-application.service';
 import { LOAN_TYPES } from '../models';
 
@@ -15,6 +16,7 @@ export class LoanApplicationPage {
   private fb = inject(FormBuilder);
   private loanService = inject(LoanApplicationService);
   private auth = inject(AuthService);
+  private thankYou = inject(ThankYouService);
 
   isLoggedIn = this.auth.isLoggedIn;
 
@@ -69,6 +71,8 @@ export class LoanApplicationPage {
         next: (res) => {
           this.submitting.set(false);
           this.submittedId.set(res.id);
+          const product = this.loanTypes.find((t) => t.id === raw.loan_type)?.label ?? 'a loan';
+          this.thankYou.show({ kind: 'loan', product, reference: res.id });
           this.form.reset();
         },
         error: () => {

@@ -35,6 +35,7 @@ BankApp/
       app.routes.ts                              '' -> HomePage, 'manager' -> ManagerDashboard (managerGuard), 'kiosk' -> KioskPage (lazy loadComponent), '**' -> ''
       app.config.ts                              provideHttpClient + authInterceptor, provideRouter(routes)
       environments/                              environment.ts (dev, localhost API) / environment.prod.ts (prod, real backend URL) — swapped via angular.json's fileReplacements on a production build; every service reads apiBase from here instead of hardcoding a URL
+      shared/thank-you/                          ThankYouService + ThankYouDialog (rendered once in app.html): "Thank you! You will get a call back from our <branch> branch" popup with the reference number, shown after every loan/deposit application (scheme cards, Bala Bhavishyath, loan form). OK / Escape / click outside closes it
       home-page/                                 Wraps deposit-schemes-page + loan-application-page; redirects a manager to /manager if they land here
       auth/
         models.ts, auth.service.ts, auth.interceptor.ts, manager.guard.ts

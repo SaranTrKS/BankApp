@@ -4,9 +4,10 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AccountPage } from './auth/account-page/account-page';
 import { AuthService } from './auth/auth.service';
+import { ThankYouDialog } from './shared/thank-you/thank-you-dialog';
 
 @Component({
-  imports: [RouterOutlet, AccountPage],
+  imports: [RouterOutlet, AccountPage, ThankYouDialog],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',

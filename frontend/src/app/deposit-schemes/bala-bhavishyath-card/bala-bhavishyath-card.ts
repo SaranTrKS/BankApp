@@ -6,6 +6,7 @@ import {
   buildBalaBhavishyathStages,
   formatInr,
 } from '../calculators';
+import { ThankYouService } from '../../shared/thank-you/thank-you.service';
 import { DepositApplicationService } from '../deposit-application.service';
 import { StageBarChart } from '../stage-bar-chart/stage-bar-chart';
 
@@ -30,6 +31,7 @@ export class BalaBhavishyathCard {
 
   private auth = inject(AuthService);
   private depositService = inject(DepositApplicationService);
+  private thankYou = inject(ThankYouService);
 
   isLoggedIn = this.auth.isLoggedIn;
   applying = signal(false);
@@ -68,6 +70,7 @@ export class BalaBhavishyathCard {
         next: (res) => {
           this.applying.set(false);
           this.appliedId.set(res.id);
+          this.thankYou.show({ kind: 'deposit', product: SCHEME_NAME, reference: res.id });
         },
         error: () => {
           this.applying.set(false);
