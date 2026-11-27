@@ -1,6 +1,7 @@
 @if (isKiosk()) {
   <router-outlet></router-outlet>
 } @else {
+  <div class="shell" [class.theme-dark]="!isManagerPage()">
   <header class="site-header">
     <div class="brand">
       <img class="brand__logo" src="brand/dccb-logo.png" alt="DCCB Vizianagaram logo" width="52" height="52" />
@@ -10,6 +11,18 @@
       </div>
     </div>
   </header>
+
+  @if (isHome()) {
+    <!-- Real farm photo banner (same photo set as the kiosk, public/kiosk/). -->
+    <section class="hero">
+      <div class="hero__content">
+        <span class="hero__kicker">The Vizianagaram District Co-operative Central Bank · Since 1916</span>
+        <h1 class="hero__title">Your future, assured</h1>
+        <p class="hero__te">మీ భవిష్యత్తుకు భరోసా</p>
+        <p class="hero__sub">Deposits and loans for every family in the district — 25 branches near you.</p>
+      </div>
+    </section>
+  }
 
   <main>
     @if (verifyingSession()) {
@@ -22,4 +35,5 @@
   </main>
 
   <app-thank-you-dialog></app-thank-you-dialog>
+  </div>
 }

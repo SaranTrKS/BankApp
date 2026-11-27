@@ -51,3 +51,109 @@ main {
   color: var(--text-muted);
   padding: 2rem 1rem;
 }
+
+// ---------------------------------------------------------------- dark "futuristic" theme
+// Applies on customer pages only (App adds .theme-dark everywhere except /manager).
+
+.theme-dark .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(4, 16, 9, 0.72);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid rgba(105, 240, 174, 0.18);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+.theme-dark .brand__logo {
+  box-shadow: 0 0 18px rgba(105, 240, 174, 0.35);
+}
+
+.theme-dark .brand__name {
+  letter-spacing: 0.08em;
+}
+
+.theme-dark .brand__tagline {
+  color: #9fe8bf;
+  opacity: 1;
+}
+
+.theme-dark main {
+  background: transparent;
+}
+
+.hero {
+  position: relative;
+  min-height: 300px;
+  display: flex;
+  align-items: flex-end;
+  padding: 2rem 1.2rem 2.4rem;
+  background: url(/kiosk/home.webp) center 72% / cover no-repeat;
+
+  // Darken towards the bottom so the text stays readable, fading into the page.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(3, 12, 7, 0.15) 0%, rgba(3, 12, 7, 0.45) 55%, #06180d 100%);
+  }
+}
+
+.hero__content {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  animation: hero-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.hero__kicker {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(105, 240, 174, 0.45);
+  background: rgba(4, 16, 9, 0.55);
+  backdrop-filter: blur(8px);
+  color: #b9f6ca;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.hero__title {
+  margin: 0.6rem 0 0;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #f1fff4;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6), 0 0 40px rgba(105, 240, 174, 0.25);
+}
+
+.hero__te {
+  margin: 0.3rem 0 0;
+  font-family: 'Nirmala UI', 'Noto Sans Telugu', 'Gautami', sans-serif;
+  font-size: 1.2rem;
+  color: #69f0ae;
+}
+
+.hero__sub {
+  margin: 0.5rem 0 0;
+  max-width: 560px;
+  color: #d8eedd;
+  font-size: 0.98rem;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__content {
+    animation: none;
+  }
+}
+

@@ -41,7 +41,7 @@ const MONTHLY_CHOICES = [500, 1000, 2000, 5000, 7500, 10000];
       <div class="result__label">{{ t.youWillGet.en }} <span class="te">{{ t.youWillGet.te }}</span></div>
       <div class="result__value" data-testid="bb-maturity">{{ formatInr(finalMaturity()) }}</div>
       <div class="result__meta">You put in {{ formatInr(invested()) }} over 7 years</div>
-      <app-stage-bar-chart class="chart" [stages]="stages()" [dark]="true"></app-stage-bar-chart>
+      <app-stage-bar-chart class="chart" [stages]="stages()" [dark]="true" [large]="true"></app-stage-bar-chart>
       <div class="stages">
         @for (stage of stages(); track stage.label) {
           <div class="stage">

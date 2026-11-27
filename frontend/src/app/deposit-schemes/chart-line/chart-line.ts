@@ -25,8 +25,10 @@ Chart.register(...registerables);
 export class ChartLine implements AfterViewInit, OnChanges, OnDestroy {
   @Input() points: GrowthPoint[] = [];
   @Input() color = '#1b5e20';
-  /** Light text/grid for dark backgrounds (the kiosk). */
+  /** Light text/grid for dark backgrounds (kiosk + dark website theme). */
   @Input() dark = false;
+  /** Bigger axis/legend text for the kiosk's large touchscreen. */
+  @Input() large = false;
 
   @ViewChild('canvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
 
@@ -62,12 +64,12 @@ export class ChartLine implements AfterViewInit, OnChanges, OnDestroy {
           },
         },
         scales: {
-          x: { ticks: { maxTicksLimit: 6, font: { size: this.dark ? 15 : 10 }, color: this.dark ? '#b9d7bd' : undefined }, grid: { display: false } },
+          x: { ticks: { maxTicksLimit: 6, font: { size: this.large ? 15 : 10 }, color: this.dark ? '#b9d7bd' : undefined }, grid: { display: false } },
           y: {
             grid: { color: this.dark ? 'rgba(255, 255, 255, 0.08)' : undefined },
             ticks: {
               color: this.dark ? '#b9d7bd' : undefined,
-              font: { size: this.dark ? 15 : 10 },
+              font: { size: this.large ? 15 : 10 },
               callback: (value) => formatInr(value as number),
             },
           },

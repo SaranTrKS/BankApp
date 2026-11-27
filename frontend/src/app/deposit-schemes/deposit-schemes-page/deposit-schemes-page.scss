@@ -9,7 +9,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--primary-dark);
+  background: var(--bar);
+  border: 1px solid var(--bar-border);
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -100,4 +101,9 @@
 
 .bala-section {
   margin-top: 1rem;
+}
+
+:host-context(.theme-dark) .amount-bar {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }

@@ -3,7 +3,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.3rem 1.4rem 1.5rem;
-  box-shadow: 0 2px 8px rgba(27, 94, 32, 0.08);
+  box-shadow: var(--card-shadow);
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
@@ -113,7 +113,8 @@ th {
 .apply-btn {
   border: none;
   border-radius: 999px;
-  background: var(--primary);
+  background: var(--button-bg);
+  box-shadow: var(--button-glow);
   color: #fff;
   padding: 0.6rem 1.1rem;
   font-size: 0.9rem;
@@ -128,17 +129,35 @@ th {
 
 .apply-error {
   display: block;
-  color: #b3261e;
+  color: var(--danger);
   font-size: 0.78rem;
   margin-top: 0.3rem;
 }
 
 .applied-banner {
-  background: #e6f4ea;
+  background: var(--success-bg);
   color: var(--primary-dark);
   border-radius: 8px;
   padding: 0.55rem 0.75rem;
   font-size: 0.85rem;
   font-weight: 600;
   text-align: center;
+}
+
+// ---------------------------------------------------------------- dark theme
+:host-context(.theme-dark) .bala-card {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+:host-context(.theme-dark) .bala-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(105, 240, 174, 0.45);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), 0 0 30px rgba(105, 240, 174, 0.12);
+}
+
+:host-context(.theme-dark) .maturity__value {
+  color: #f1fff4;
+  text-shadow: 0 0 18px rgba(105, 240, 174, 0.5);
 }

@@ -9,7 +9,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--primary-dark);
+  background: var(--bar);
+  border: 1px solid var(--bar-border);
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -34,7 +35,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.3rem;
-  box-shadow: 0 2px 8px rgba(27, 94, 32, 0.08);
+  box-shadow: var(--card-shadow);
 }
 
 .loan-form {
@@ -82,7 +83,7 @@ textarea {
   font-size: 0.92rem;
   font-family: inherit;
   color: var(--text);
-  background: #fff;
+  background: var(--input-bg);
 }
 
 input:focus,
@@ -93,7 +94,7 @@ textarea:focus {
 }
 
 .error {
-  color: #b3261e;
+  color: var(--danger);
   font-size: 0.75rem;
 }
 
@@ -104,8 +105,8 @@ textarea:focus {
 }
 
 .banner--error {
-  background: #fdecea;
-  color: #b3261e;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .btn {
@@ -118,7 +119,8 @@ textarea:focus {
 }
 
 .btn--primary {
-  background: var(--primary);
+  background: var(--button-bg);
+  box-shadow: var(--button-glow);
   color: #fff;
 }
 
@@ -151,4 +153,9 @@ textarea:focus {
   text-align: center;
   color: var(--text-muted);
   margin: 0.5rem 0;
+}
+
+:host-context(.theme-dark) .form-panel {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }

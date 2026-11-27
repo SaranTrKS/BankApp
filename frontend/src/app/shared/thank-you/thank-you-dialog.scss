@@ -42,7 +42,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--button-bg);
+  box-shadow: var(--button-glow);
   color: #fff;
   font-size: 2rem;
   font-weight: 800;
@@ -50,7 +51,7 @@
 
 .dialog__te {
   margin-top: 0.1rem !important;
-  color: var(--primary) !important;
+  color: var(--accent) !important;
   font-family: 'Nirmala UI', 'Noto Sans Telugu', 'Gautami', sans-serif;
 }
 
@@ -72,7 +73,8 @@
   padding: 0.6rem 1.2rem;
   border: none;
   border-radius: 999px;
-  background: var(--primary);
+  background: var(--button-bg);
+  box-shadow: var(--button-glow);
   color: #fff;
   font-size: 0.95rem;
   font-weight: 700;
@@ -91,3 +93,15 @@
     transform: scale(0.92);
   }
 }
+
+:host-context(.theme-dark) .dialog {
+  background: rgba(10, 30, 18, 0.92);
+  border: 1px solid rgba(105, 240, 174, 0.3);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 40px rgba(105, 240, 174, 0.15);
+}
+
+:host-context(.theme-dark) .dialog__icon {
+  box-shadow: 0 0 30px rgba(105, 240, 174, 0.5);
+}
+

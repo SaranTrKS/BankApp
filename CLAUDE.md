@@ -7,7 +7,7 @@ Sample banking web app for **DCCB-VZM** (District Co-operative Central Bank, Viz
 ## Tech stack
 
 - **Backend:** Python + FastAPI, SQLite or Postgres (via SQLAlchemy), venv-managed. Auth is **OTP by email or by mobile**: email codes are generated/hashed/emailed by the backend (Brevo HTTP API, `backend/email_service.py`); SMS codes are sent and checked by **Firebase Phone Auth** in the browser and the backend verifies the resulting Firebase ID token (`backend/phone_auth.py`, google-auth). Either way our own session JWT (`python-jose`) is the only app session.
-- **Frontend:** Angular 22 (standalone components, no NgModules), SCSS
+- **Frontend:** Angular 22 (standalone components, no NgModules), SCSS. **Two looks (since 2026-11-28):** customer pages use a dark "futuristic" theme matching the kiosk (App adds `.theme-dark` to the shell on every route except `/manager`); the manager dashboard keeps the light theme for easy-to-scan tables. Colours come from CSS variables in `src/styles.scss` — `:root` = light, `.theme-dark` = dark; semantic tokens (`--bar`, `--button-bg`, `--button-glow`, `--card-shadow`, `--success-bg`, `--danger(-bg)`, `--input-bg`, `--accent`) keep components theme-agnostic. Dark-only touches (glass blur, card hover glow) use `:host-context(.theme-dark)` in component SCSS. Never hard-code light colours in customer components — use the tokens.
 - **Charts:** Chart.js (frontend deposit calculator)
 
 ## Repo layout
@@ -31,7 +31,7 @@ BankApp/
     public/brand/, public/favicon-*.png          Official DCCB logo (cropped from Documents/DCCB_LOGO.jpg: dccb-logo.png 256px, icon-192.png) + browser-tab icons. The logo is green on white, so on green/dark backgrounds (site header, kiosk) it sits on a white rounded badge
     vercel.json                                  Vercel build/output config + SPA rewrite so client-side routes don't 404 on refresh
     src/app/
-      app.ts / app.html / app.scss              Shell: DCCB-VZM header, green theme; renders account-page + <router-outlet>; on /kiosk renders only the outlet (no header, no sign-in, no session wait)
+      app.ts / app.html / app.scss              Shell: DCCB-VZM header (dark glass on customer pages), farm-photo hero banner on the home page only, theme switch (isManagerPage), renders account-page + <router-outlet>; on /kiosk renders only the outlet (no header, no sign-in, no session wait)
       app.routes.ts                              '' -> HomePage, 'manager' -> ManagerDashboard (managerGuard), 'kiosk' -> KioskPage (lazy loadComponent), '**' -> ''
       app.config.ts                              provideHttpClient + authInterceptor, provideRouter(routes)
       environments/                              environment.ts (dev, localhost API) / environment.prod.ts (prod, real backend URL) — swapped via angular.json's fileReplacements on a production build; every service reads apiBase from here instead of hardcoding a URL
@@ -50,8 +50,8 @@ BankApp/
         calculators.ts                            FD/RD/doubling/flat-interest formulas, buildSchemeGrowthSeries()/schemeRate() (shared by scheme-card AND the kiosk — one source of maturity maths) + buildBalaBhavishyathStages
         deposit-schemes.data.ts                   8 standard scheme configs (source of truth for rates)
         deposit-application.service.ts            POST/GET for "apply for this deposit"
-        chart-line/                               Chart.js line-chart wrapper (standard scheme cards); [dark] input for the kiosk
-        stage-bar-chart/                          Chart.js grouped bar-chart wrapper (Investment vs Maturity per stage); [dark] input for the kiosk
+        chart-line/                               Chart.js line-chart wrapper (standard scheme cards); [dark] = light text/grid for dark backgrounds, [large] = kiosk-sized text
+        stage-bar-chart/                          Chart.js grouped bar-chart wrapper (Investment vs Maturity per stage); [dark] / [large] as for chart-line
         scheme-card/                              Customer-type toggle + tenure slider (ladder only) + line chart + maturity value + Apply button; amount comes in via [globalAmount], clamped to the scheme's own range
         bala-bhavishyath-card/                    Dedicated card for the 21yr/3-stage children's scheme (not in DEPOSIT_SCHEMES — doesn't fit the shared model); amount also comes in via [globalAmount], clamped to its 500-10,000 installment range (minimum lowered from 1,000 on 2026-11-28)
         deposit-schemes-page/                     "Deposit Schemes" dropdown: one shared "Deposit Amount" field feeding every card, the standard grid, and the Bala Bhavishyath section below it

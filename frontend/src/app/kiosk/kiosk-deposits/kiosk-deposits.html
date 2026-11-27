@@ -16,7 +16,7 @@
         after {{ formatTenure(effectiveTenureDays()) }} at <strong>{{ rate() }}% p.a.</strong>
       </div>
       <div class="result__invested">You put in {{ formatInr(invested()) }}</div>
-      <app-chart-line class="chart" [points]="growth()" color="#69f0ae" [dark]="true"></app-chart-line>
+      <app-chart-line class="chart" [points]="growth()" color="#69f0ae" [dark]="true" [large]="true"></app-chart-line>
     </div>
 
     @if (scheme.supportsCustomerType) {

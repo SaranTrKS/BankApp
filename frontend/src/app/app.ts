@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -17,14 +17,20 @@ export class App {
   private router = inject(Router);
   verifyingSession = this.auth.verifying;
 
-  /** The kiosk is full-screen and login-free: no site header, no sign-in panel, no session wait. */
-  isKiosk = toSignal(
+  private url = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
-      map((e) => isKioskUrl((e as NavigationEnd).urlAfterRedirects))
+      map((e) => (e as NavigationEnd).urlAfterRedirects)
     ),
-    { initialValue: isKioskUrl(window.location.pathname) }
+    { initialValue: window.location.pathname }
   );
+
+  /** The kiosk is full-screen and login-free: no site header, no sign-in panel, no session wait. */
+  isKiosk = computed(() => isKioskUrl(this.url()));
+  /** Customer pages use the dark "futuristic" theme; the manager dashboard stays light for its tables. */
+  isManagerPage = computed(() => this.url().startsWith('/manager'));
+  /** The photo banner is shown on the customer home page only. */
+  isHome = computed(() => this.url().split(/[?#]/)[0] === '/');
 }
 
 function isKioskUrl(url: string): boolean {
