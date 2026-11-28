@@ -76,6 +76,24 @@ def run_migrations() -> None:
     if "pending_branch_code" not in existing_columns:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN pending_branch_code INTEGER"))
+    for column, ddl in (
+        ("first_name", "ALTER TABLE users ADD COLUMN first_name VARCHAR(60)"),
+        ("last_name", "ALTER TABLE users ADD COLUMN last_name VARCHAR(60)"),
+        ("pending_email", "ALTER TABLE users ADD COLUMN pending_email VARCHAR(120)"),
+    ):
+        if column not in existing_columns:
+            with engine.begin() as conn:
+                conn.execute(text(ddl))
+    # Older accounts only have full_name: split it once so they can be greeted by first name.
+    with engine.begin() as conn:
+        rows = conn.execute(text("SELECT id, full_name FROM users WHERE first_name IS NULL AND full_name IS NOT NULL")).fetchall()
+        for user_id, full_name in rows:
+            parts = full_name.split(maxsplit=1)
+            if parts:
+                conn.execute(
+                    text("UPDATE users SET first_name = :f, last_name = :l WHERE id = :i"),
+                    {"f": parts[0][:60], "l": (parts[1] if len(parts) > 1 else "")[:60] or None, "i": user_id},
+                )
     if "previous_branch_code" not in existing_columns:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN previous_branch_code INTEGER"))

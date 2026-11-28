@@ -11,6 +11,19 @@
 - Managers get a genuinely **separate page** (route `/manager`, not just a dropdown mixed into the customer page) listing customers with age/mobile/email/branch and any loans/deposits they've applied for, expandable per customer. A branch manager sees only their branch; a super manager sees all branches with a filter.
 - Regular customers cannot see the manager page or other users' applications (route-guarded client-side, and 403'd server-side).
 
+## Change (2026-11-29): customers sign in with mobile only; first + last name; email later
+
+**What the user asked for:** "the login is asking for an OTP for mail too after the OTP for mobile. Normal users (not managers) should log in only with mobile, mandatorily, but can verify the mail later. When logging in for the first time take first name, last name, age, and use the first name to address them everywhere."
+
+- **Customers:** one box, mobile number → SMS code (Firebase) → signed in. First sign-in: **First name, Last name, Age, Branch** (`POST /auth/phone/signup {phone_proof, first_name, last_name, age, branch_code}`). No email at signup.
+- **Greeting:** `User.display_name` (first name → first word of `full_name` → username) is returned by `/auth/me` and the sign-in responses; the header ("Account: Ravi (customer · Bobbili)"), account panel ("Hello, Ravi") and thank-you popup ("Thank you, Ravi!") use it. `full_name` is kept as "First Last" for manager screens.
+- **Email later:** account panel → Add email → `POST /auth/me/email {email}` (code sent to that address, held in `pending_email`) → `POST /auth/me/email/verify {otp}` → `email` + `email_verified`. Refuses staff addresses (400), an address on another real account (409), and staff accounts (403). A verified customer email still **doesn't sign in** — mobile only.
+- **Email sign-in is staff-only:** `/auth/request-otp` and `/auth/verify-otp` return 403 "Customers sign in with their mobile number…" for any non-staff address; the old email signup `/auth/signup` returns **410**. The sign-in panel shows a "Bank staff? Sign in with email" link for managers.
+- **Removed:** the email-code "link" step (`/auth/phone/link`) and the optional-email-at-phone-signup path.
+- **Older email-signup accounts:** if their profile mobile (typed, never verified) matches, the first SMS sign-in links it and signs them straight in — **no email code**. This is a deliberate trade-off accepted with the user: someone who once typed another person's number at an email signup would let that number's owner into the account. Only a handful of test accounts exist from that era, and every number is verified at signup from now on. Two such accounts on one number → 409.
+- **Data:** `first_name`, `last_name`, `pending_email` columns (non-destructive migration; existing `full_name`s split into first/last once).
+- **Verified:** 25 backend checks (new suite) + branch-change (20) and call-log (20) suites re-run with customers created by mobile; 17 browser checks against the real Firebase project (mobile-only box, email typed → told to use mobile, first-time form without email, greeting by first name everywhere, add-email with wrong/right code, popup "Thank you, Ravi!", returning customer straight in, older account straight in with no email code sent, customer email refused on the staff form, super manager email sign-in sees "Ravi Kumar"); migration on a copy of the local DB.
+
 ## Change (2026-11-28, latest): call log for registered customers
 
 Managers can record their calls to registered customers (people who signed in and applied), to keep track of follow-ups.

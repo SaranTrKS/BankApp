@@ -11,7 +11,7 @@ import { ThankYouService } from './thank-you.service';
       <div class="backdrop" (click)="thankYou.close()">
         <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="thanks-title" (click)="$event.stopPropagation()">
           <div class="dialog__icon" aria-hidden="true">✓</div>
-          <h2 id="thanks-title">Thank you!</h2>
+          <h2 id="thanks-title">Thank you{{ firstName() ? ', ' + firstName() : '' }}!</h2>
           <p class="dialog__te">ధన్యవాదాలు!</p>
           <p>
             Your {{ d.kind === 'loan' ? 'loan' : 'deposit' }} application for <strong>{{ d.product }}</strong> has been received.
@@ -35,6 +35,10 @@ export class ThankYouDialog {
   constructor() {
     // Move keyboard focus to OK when the popup opens.
     effect(() => this.closeBtn()?.nativeElement.focus());
+  }
+
+  firstName(): string | null {
+    return this.auth.currentUser()?.displayName ?? null;
   }
 
   branchName(): string | null {

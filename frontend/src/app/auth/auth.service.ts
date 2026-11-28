@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AuthUser, BranchChangeResult, PhoneAuthResult, PhoneSignupPayload, SignupPayload, TokenResponse, UserOut, UserRole } from './models';
+import { AuthUser, BranchChangeResult, PhoneAuthResult, PhoneSignupPayload, TokenResponse, UserOut, UserRole } from './models';
 
 const API_BASE = environment.apiBase;
 const STORAGE_KEY = 'bankapp_token';
@@ -62,21 +62,26 @@ export class AuthService {
     });
   }
 
-  /** Sends an OTP to an already-registered email. The caller should check for a 404 (not registered) to offer signup instead. */
+  /** Bank staff only: emails a sign-in code (customers get a 403 telling them to use their mobile). */
   requestOtp(email: string): Observable<unknown> {
     return this.http.post(`${API_BASE}/auth/request-otp`, { email });
   }
 
-  /** Creates a new account and sends it an OTP to verify. */
-  signup(payload: SignupPayload): Observable<unknown> {
-    return this.http.post(`${API_BASE}/auth/signup`, payload);
+  /** Bank staff only: verifies the emailed code and starts our session. */
+  verifyOtp(email: string, otp: string): Observable<TokenResponse> {
+    return this.http
+      .post<TokenResponse>(`${API_BASE}/auth/verify-otp`, { email, otp })
+      .pipe(switchMap((res) => this.startSession(res.access_token, res)));
   }
 
-  /** Verifies the emailed OTP and exchanges it for our own session. `phoneProof` finishes a phone signup that included an email. */
-  verifyOtp(email: string, otp: string, phoneProof: string | null = null): Observable<TokenResponse> {
-    return this.http
-      .post<TokenResponse>(`${API_BASE}/auth/verify-otp`, { email, otp, phone_proof: phoneProof })
-      .pipe(switchMap((res) => this.startSession(res.access_token, res)));
+  /** Signed-in customer adds (or changes) their email: a code is sent to it. */
+  addEmail(email: string): Observable<UserOut> {
+    return this.http.post<UserOut>(`${API_BASE}/auth/me/email`, { email }).pipe(tap((user) => this.userSignal.set(toAuthUser(user))));
+  }
+
+  /** ...and confirms it with that code; only then is the email on the account. */
+  verifyEmail(otp: string): Observable<UserOut> {
+    return this.http.post<UserOut>(`${API_BASE}/auth/me/email/verify`, { otp }).pipe(tap((user) => this.userSignal.set(toAuthUser(user))));
   }
 
   /** Backend check before Firebase sends an SMS: 60-second resend wait, 5 codes/day, staff use email. */
@@ -89,12 +94,7 @@ export class AuthService {
     return this.http.post<PhoneAuthResult>(`${API_BASE}/auth/phone/verify`, { id_token: idToken }).pipe(switchMap((res) => this.maybeStart(res)));
   }
 
-  /** Links a verified number to the existing email account it's on, using the code emailed to that account. */
-  phoneLink(phoneProof: string, otp: string): Observable<PhoneAuthResult> {
-    return this.http.post<PhoneAuthResult>(`${API_BASE}/auth/phone/link`, { phone_proof: phoneProof, otp }).pipe(switchMap((res) => this.maybeStart(res)));
-  }
-
-  /** New customer after phone verification. Signs in directly unless an email was given (then it needs its code). */
+  /** First sign-in of a new customer (first name, last name, age, branch) — signs in straight away. */
   phoneSignup(payload: PhoneSignupPayload): Observable<PhoneAuthResult> {
     return this.http.post<PhoneAuthResult>(`${API_BASE}/auth/phone/signup`, payload).pipe(switchMap((res) => this.maybeStart(res)));
   }
@@ -136,5 +136,16 @@ export function isManagerRole(role: UserRole | undefined): boolean {
 }
 
 function toAuthUser(user: UserOut): AuthUser {
-  return { username: user.username, role: user.role, branchCode: user.branch_code, branchName: user.branch_name };
+  return {
+    username: user.username,
+    displayName: user.display_name || user.first_name || user.username,
+    role: user.role,
+    mobile: user.mobile,
+    mobileVerified: user.mobile_verified,
+    email: user.email,
+    emailVerified: user.email_verified,
+    pendingEmail: user.pending_email,
+    branchCode: user.branch_code,
+    branchName: user.branch_name,
+  };
 }

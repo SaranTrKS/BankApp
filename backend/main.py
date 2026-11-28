@@ -64,7 +64,7 @@ def _hash_otp(otp: str) -> str:
     return hashlib.sha256(otp.encode("utf-8")).hexdigest()
 
 
-def _generate_and_send_otp(user: models.User, db: Session) -> None:
+def _generate_and_send_otp(user: models.User, db: Session, to_email: str | None = None) -> None:
     if not manager_config.BREVO_API_KEY or not manager_config.FROM_EMAIL:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -77,7 +77,7 @@ def _generate_and_send_otp(user: models.User, db: Session) -> None:
     db.commit()
     try:
         email_service.send_otp_email(
-            manager_config.BREVO_API_KEY, manager_config.FROM_EMAIL, manager_config.FROM_NAME, user.email, code
+            manager_config.BREVO_API_KEY, manager_config.FROM_EMAIL, manager_config.FROM_NAME, to_email or user.email, code
         )
     except email_service.EmailSendError:
         raise HTTPException(
@@ -108,54 +108,21 @@ def _resync_role(user: models.User) -> None:
         user.role = "customer"
 
 
-@app.post("/auth/signup", status_code=status.HTTP_201_CREATED)
-def signup(payload: schemas.SignupRequest, db: Session = Depends(get_db)):
-    email = payload.email.lower()
-    if payload.branch_code not in branches.BRANCHES_BY_CODE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please choose a valid branch.")
-    existing = db.query(models.User).filter(models.User.email == email).first()
-    if _mobile_taken(db, payload.mobile, exclude_id=existing.id if existing else None):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This mobile number is already registered to another account — sign in with it instead.",
-        )
-    if existing is not None:
-        if existing.email_verified:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="An account with this email already exists — please sign in instead.",
-            )
-        # An earlier signup attempt never got verified (e.g. the OTP email failed
-        # to send, or they just never finished). Stage the new details in the
-        # pending_* columns rather than overwriting full_name/age/mobile directly
-        # — those only get committed once the OTP is actually verified, so nobody
-        # can clobber an existing account's real profile just by knowing its email.
-        user = existing
-    else:
-        user = models.User(
-            username=_derive_unique_username(db, email),
-            email=email,
-            email_verified=False,
-            role="customer",
-        )
-        db.add(user)
-    user.pending_full_name = payload.full_name
-    user.pending_age = payload.age
-    user.pending_mobile = payload.mobile
-    user.pending_branch_code = payload.branch_code
-    db.commit()
-    db.refresh(user)
-    _generate_and_send_otp(user, db)
-    return {"status": "otp_sent"}
+@app.post("/auth/signup", status_code=status.HTTP_410_GONE)
+def signup():
+    """Customers used to sign up with email; since 2026-11-29 they sign up with their mobile
+    number (/auth/phone/*) and can add an email later (/auth/me/email/*)."""
+    raise HTTPException(status_code=status.HTTP_410_GONE, detail="Customers sign in with their mobile number. Bank staff sign in with their email.")
 
 
 @app.post("/auth/request-otp")
 def request_otp(payload: schemas.RequestOtpRequest, db: Session = Depends(get_db)):
+    """Email sign-in is for bank staff only (managers / super managers)."""
     email = payload.email.lower()
+    if not _is_staff_email(email):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Customers sign in with their mobile number. Bank staff sign in with their email.")
     user = db.query(models.User).filter(models.User.email == email).first()
     if user is None:
-        if not _is_staff_email(email):
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No account found for this email — please sign up.")
         # Managers/super managers never fill in the customer signup form (age,
         # branch...): their account is created here and their role/branch is
         # set from the email once the OTP is verified.
@@ -217,6 +184,7 @@ def _token_fields(user: models.User) -> dict:
         "access_token": auth.create_access_token(user),
         "role": user.role,
         "username": user.username,
+        "display_name": user.display_name,
         "branch_code": user.branch_code,
         "branch_name": user.branch_name,
     }
@@ -224,27 +192,11 @@ def _token_fields(user: models.User) -> dict:
 
 @app.post("/auth/verify-otp", response_model=schemas.Token)
 def verify_otp(payload: schemas.VerifyOtpRequest, db: Session = Depends(get_db)):
+    """Staff email sign-in (customers sign in by mobile)."""
     email = payload.email.lower()
+    if not _is_staff_email(email):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Customers sign in with their mobile number. Bank staff sign in with their email.")
     user = _check_email_otp(db.query(models.User).filter(models.User.email == email).first(), payload.otp, db)
-    # Only now — proof that this caller actually controls the inbox — does any
-    # staged signup data become the real profile.
-    if user.pending_full_name is not None:
-        user.full_name = user.pending_full_name
-        user.age = user.pending_age
-        user.mobile = user.pending_mobile
-        user.branch_code = user.pending_branch_code
-        user.pending_full_name = None
-        user.pending_age = None
-        user.pending_mobile = None
-        user.pending_branch_code = None
-    # Finishing a phone signup that included an email: the phone was already verified.
-    if payload.phone_proof:
-        try:
-            proven_mobile = phone_auth.read_phone_proof(payload.phone_proof)
-        except phone_auth.PhoneTokenError as exc:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
-        if proven_mobile == user.mobile:
-            _mark_mobile_verified(db, user, proven_mobile)
     _resync_role(user)
     db.commit()
     db.refresh(user)
@@ -278,10 +230,6 @@ def _link_candidate(db: Session, mobile: str) -> models.User | None:
         )
     return rows[0] if rows else None
 
-
-def _email_hint(email: str) -> str:
-    name, _, domain = email.partition("@")
-    return f"{name[:2]}{'•' * max(1, len(name) - 2)}@{domain}"
 
 
 def _read_proof(proof: str) -> str:
@@ -338,71 +286,39 @@ def phone_verify(payload: schemas.PhoneVerifyRequest, db: Session = Depends(get_
 
     candidate = _link_candidate(db, mobile)
     if candidate is not None:
-        # Same person, same account — but only after they also prove the account is theirs.
+        # An older (email-signup) account with this number on its profile: the mobile OTP now
+        # proves the number, so it becomes this account's verified sign-in (no email code —
+        # customers sign in by mobile only since 2026-11-29). Trade-off: if someone once typed
+        # another person's number at an email signup, that number's owner now opens it.
         _reject_staff(candidate)
-        _generate_and_send_otp(candidate, db)
-        return schemas.PhoneAuthResult(
-            status="confirm_email", phone_proof=phone_auth.create_phone_proof(mobile), email_hint=_email_hint(candidate.email)
-        )
+        _mark_mobile_verified(db, candidate, mobile)
+        _resync_role(candidate)
+        db.commit()
+        db.refresh(candidate)
+        return schemas.PhoneAuthResult(status="signed_in", **_token_fields(candidate))
 
     return schemas.PhoneAuthResult(status="new", phone_proof=phone_auth.create_phone_proof(mobile))
 
 
-@app.post("/auth/phone/link", response_model=schemas.PhoneAuthResult)
-def phone_link(payload: schemas.PhoneLinkRequest, db: Session = Depends(get_db)):
-    """Second half of "confirm_email": the emailed code proves the account, the phone proof
-    proves the number — then the number is linked and marked verified."""
-    mobile = _read_proof(payload.phone_proof)
-    candidate = _link_candidate(db, mobile)
-    if candidate is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No account to link — please start again.")
-    user = _check_email_otp(candidate, payload.otp, db)
-    _mark_mobile_verified(db, user, mobile)
-    _resync_role(user)
-    db.commit()
-    db.refresh(user)
-    return schemas.PhoneAuthResult(status="signed_in", **_token_fields(user))
-
-
 @app.post("/auth/phone/signup", response_model=schemas.PhoneAuthResult)
 def phone_signup(payload: schemas.PhoneSignupRequest, db: Session = Depends(get_db)):
-    """New customer who signed in with a phone number. Email is optional; if given it is
-    verified with an emailed code before the account is created (it would otherwise be a
-    way to claim someone else's address — or a manager's)."""
+    """First sign-in of a new customer (mobile already verified): first name, last name,
+    age, branch. Email can be added later from the account panel (/auth/me/email/*)."""
     mobile = _read_proof(payload.phone_proof)
     if payload.branch_code not in branches.BRANCHES_BY_CODE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please choose a valid branch.")
     if _mobile_taken(db, mobile):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This number already has an account — please sign in again.")
-
-    if payload.email:
-        email = payload.email.lower()
-        if _is_staff_email(email):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This email address can't be used for a customer account.")
-        user = db.query(models.User).filter(models.User.email == email).first()
-        if user is not None and (user.email_verified or user.mobile_verified):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this email already exists. Sign in with your email, or leave email empty.",
-            )
-        if user is None:
-            user = models.User(username=_derive_unique_username(db, email), email=email, email_verified=False, role="customer")
-            db.add(user)
-        # Same staging as email signup: nothing becomes real until the email code is entered.
-        user.pending_full_name = payload.full_name
-        user.pending_age = payload.age
-        user.pending_mobile = mobile
-        user.pending_branch_code = payload.branch_code
-        db.commit()
-        db.refresh(user)
-        _generate_and_send_otp(user, db)
-        return schemas.PhoneAuthResult(status="verify_email", phone_proof=payload.phone_proof, email_hint=_email_hint(email))
-
+    first, last = payload.first_name.strip(), payload.last_name.strip()
+    if not first or not last:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter your first and last name.")
     user = models.User(
-        username=_derive_unique_username(db, payload.full_name),
+        username=_derive_unique_username(db, f"{first}{last}"),
         email=None,
         email_verified=False,
-        full_name=payload.full_name,
+        first_name=first,
+        last_name=last,
+        full_name=f"{first} {last}",
         age=payload.age,
         branch_code=payload.branch_code,
         role="customer",
@@ -422,6 +338,62 @@ def list_branches():
 
 @app.get("/auth/me", response_model=schemas.UserOut)
 def get_current_user_profile(current_user: models.User = Depends(auth.get_current_user)):
+    return current_user
+
+
+def _require_customer(user: models.User) -> None:
+    if user.role != "customer":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bank staff accounts keep the email they sign in with.")
+
+
+@app.post("/auth/me/email", response_model=schemas.UserOut)
+def add_my_email(
+    payload: schemas.EmailAddRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Customer adds (or changes) their email: a code is sent to it; it only becomes theirs
+    once they enter that code (POST /auth/me/email/verify)."""
+    _require_customer(current_user)
+    email = payload.email.lower()
+    if _is_staff_email(email):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This email address can't be used for a customer account.")
+    if current_user.email == email and current_user.email_verified:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This email is already verified on your account.")
+    other = db.query(models.User).filter(models.User.email == email, models.User.id != current_user.id).first()
+    if other is not None:
+        if other.email_verified or other.mobile_verified:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email is already used by another account.")
+        other.email = None  # an abandoned, never-verified signup row: free the address
+    current_user.pending_email = email
+    db.commit()
+    _generate_and_send_otp(current_user, db, to_email=email)
+    db.refresh(current_user)
+    return current_user
+
+
+@app.post("/auth/me/email/verify", response_model=schemas.UserOut)
+def verify_my_email(
+    payload: schemas.EmailVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    _require_customer(current_user)
+    if not current_user.pending_email:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Add an email address first.")
+    _check_email_otp(current_user, payload.otp, db)
+    taken = (
+        db.query(models.User)
+        .filter(models.User.email == current_user.pending_email, models.User.id != current_user.id)
+        .first()
+    )
+    if taken is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email is already used by another account.")
+    current_user.email = current_user.pending_email
+    current_user.email_verified = True
+    current_user.pending_email = None
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

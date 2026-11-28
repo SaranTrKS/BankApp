@@ -16,8 +16,13 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const BRANCH_REQUIRED = 'Choose your branch.';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Step = 'start' | 'signup' | 'otp' | 'phone-otp' | 'link' | 'phone-signup';
+/**
+ * Customers sign in with their mobile number only (SMS code); first-timers then give first
+ * name, last name, age and branch. Bank staff use the separate email sign-in.
+ */
+type Step = 'start' | 'phone-otp' | 'phone-signup' | 'staff' | 'staff-otp';
 
 /** "98765 43210", "+91 98765-43210", "09876543210" -> "9876543210"; null if not an Indian mobile. */
 export function parseIndianMobile(input: string): string | null {
@@ -52,24 +57,24 @@ export class AccountPage implements OnDestroy {
   submitting = signal(false);
 
   step = signal<Step>('start');
-  /** What the visitor typed in the first box: an email or a mobile number. */
-  identifier = signal('');
+  /** Mobile number as typed in the first box. */
+  mobileInput = signal('');
+  /** Staff email sign-in. */
   email = signal('');
   otp = signal('');
 
   // Phone sign-in state.
   mobile = signal('');
   phoneProof = signal<string | null>(null);
-  emailHint = signal<string | null>(null);
   resendIn = signal(0);
   private resendTimer?: ReturnType<typeof setInterval>;
   formattedMobile = computed(() => `${this.mobile().slice(0, 5)} ${this.mobile().slice(5)}`);
 
-  signupFullName = signal('');
+  // First sign-in form.
+  firstName = signal('');
+  lastName = signal('');
   signupAge = signal('');
-  signupMobile = signal('');
   signupBranchCode = signal<number | null>(null);
-  signupEmail = signal('');
 
   branches = signal<Branch[]>([]);
   branchesError = signal(false);
@@ -85,50 +90,39 @@ export class AccountPage implements OnDestroy {
   });
   selectedBranch = computed(() => this.branches().find((b) => b.code === this.signupBranchCode()) ?? null);
 
+  // Signed-in customer: change branch, add an email.
   changingBranch = signal(false);
   branchMessage = signal<string | null>(null);
+  addingEmail = signal(false);
+  newEmail = signal('');
+  emailCodeSent = signal(false);
+  emailMessage = signal<string | null>(null);
 
   currentUser = this.auth.currentUser;
   isLoggedIn = this.auth.isLoggedIn;
   isManager = this.auth.isManager;
+  greeting = computed(() => this.currentUser()?.displayName ?? this.currentUser()?.username ?? '');
+  formattedUserMobile = computed(() => {
+    const m = this.currentUser()?.mobile;
+    return m ? `${m.slice(0, 5)} ${m.slice(5)}` : null;
+  });
 
   toggle(): void {
     this.isOpen.update((v) => !v);
   }
 
-  /** First step: route to email or phone sign-in depending on what was typed. */
-  continueWithIdentifier(): void {
-    const raw = this.identifier().trim();
+  // ------------------------------------------------------------------ customers: mobile
+  continueWithMobile(): void {
+    const raw = this.mobileInput().trim();
     const mobile = parseIndianMobile(raw);
     if (mobile) {
       this.mobile.set(mobile);
       this.sendPhoneCode();
-    } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
-      this.continueWithEmail(raw.toLowerCase());
+    } else if (EMAIL_RE.test(raw)) {
+      this.errorMessage.set('Customers sign in with their mobile number. Bank staff: use "Bank staff? Sign in with email" below.');
     } else {
-      this.errorMessage.set('Enter your email address or a 10-digit Indian mobile number.');
+      this.errorMessage.set('Enter your 10-digit mobile number.');
     }
-  }
-
-  private continueWithEmail(value: string): void {
-    this.email.set(value);
-    this.errorMessage.set(null);
-    this.submitting.set(true);
-    this.auth.requestOtp(value).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.step.set('otp');
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        if (err?.status === 404) {
-          this.step.set('signup');
-          this.prepareBranchPicker();
-        } else {
-          this.errorMessage.set(this.extractErrorMessage(err));
-        }
-      },
-    });
   }
 
   /** Backend checks the limits (60 s between codes, 5 a day, staff use email), then Firebase texts the code. */
@@ -184,35 +178,21 @@ export class AccountPage implements OnDestroy {
     });
   }
 
-  /** The number is on an existing email account: the emailed code proves the account is theirs. */
-  linkPhone(): void {
-    const code = this.otp().trim();
-    if (!/^\d{6}$/.test(code)) {
-      this.errorMessage.set('Enter the 6-digit code sent to your email.');
+  /** First sign-in: first name, last name, age, branch. Email can be added later. */
+  submitPhoneSignup(): void {
+    const first = this.firstName().trim();
+    const last = this.lastName().trim();
+    const age = Number(this.signupAge());
+    if (!first) {
+      this.errorMessage.set('Enter your first name.');
       return;
     }
-    this.errorMessage.set(null);
-    this.submitting.set(true);
-    this.auth.phoneLink(this.phoneProof()!, code).subscribe({
-      next: (res) => this.handlePhoneResult(res),
-      error: (err) => this.fail(err),
-    });
-  }
-
-  submitPhoneSignup(): void {
-    const fullName = this.signupFullName().trim();
-    const age = Number(this.signupAge());
-    const email = this.signupEmail().trim().toLowerCase();
-    if (fullName.length < 2) {
-      this.errorMessage.set('Enter your full name (min 2 characters).');
+    if (!last) {
+      this.errorMessage.set('Enter your last name.');
       return;
     }
     if (!Number.isInteger(age) || age < 1 || age > 120) {
       this.errorMessage.set('Enter a valid age (1-120).');
-      return;
-    }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      this.errorMessage.set('Enter a valid email address, or leave it empty.');
       return;
     }
     const branchCode = this.signupBranchCode();
@@ -223,12 +203,9 @@ export class AccountPage implements OnDestroy {
     this.errorMessage.set(null);
     this.submitting.set(true);
     this.auth
-      .phoneSignup({ phone_proof: this.phoneProof()!, full_name: fullName, age, branch_code: branchCode, email: email || null })
+      .phoneSignup({ phone_proof: this.phoneProof()!, first_name: first, last_name: last, age, branch_code: branchCode })
       .subscribe({
-        next: (res) => {
-          if (res.status === 'verify_email') this.email.set(email);
-          this.handlePhoneResult(res);
-        },
+        next: (res) => this.handlePhoneResult(res),
         error: (err) => this.fail(err),
       });
   }
@@ -237,88 +214,40 @@ export class AccountPage implements OnDestroy {
     this.submitting.set(false);
     this.otp.set('');
     if (res.phone_proof) this.phoneProof.set(res.phone_proof);
-    switch (res.status) {
-      case 'signed_in':
-        this.finishSignIn(res.role);
-        break;
-      case 'confirm_email':
-        this.emailHint.set(res.email_hint);
-        this.step.set('link');
-        break;
-      case 'new':
-        this.step.set('phone-signup');
-        this.prepareBranchPicker();
-        break;
-      case 'verify_email':
-        // Same email-code screen as email signup; verifyOtp() sends the phone proof along.
-        this.step.set('otp');
-        break;
+    if (res.status === 'signed_in') {
+      this.finishSignIn(res.role);
+    } else {
+      this.step.set('phone-signup');
+      this.prepareBranchPicker();
     }
   }
 
-  private finishSignIn(role: UserRole | null): void {
-    this.isOpen.set(false);
-    this.resetFlow();
-    this.router.navigateByUrl(isManagerRole(role ?? undefined) ? '/manager' : '/');
+  // ------------------------------------------------------------------ bank staff: email
+  showStaffSignIn(): void {
+    this.errorMessage.set(null);
+    this.step.set('staff');
   }
 
-  private fail(err: { status?: number; error?: { detail?: string } }): void {
-    this.submitting.set(false);
-    this.errorMessage.set(this.extractErrorMessage(err));
-  }
-
-  private startResendCountdown(seconds: number): void {
-    clearInterval(this.resendTimer);
-    this.resendIn.set(seconds);
-    this.resendTimer = setInterval(() => {
-      this.resendIn.update((s) => Math.max(0, s - 1));
-      if (this.resendIn() === 0) clearInterval(this.resendTimer);
-    }, 1000);
-  }
-
-  ngOnDestroy(): void {
-    clearInterval(this.resendTimer);
-  }
-
-  submitSignup(): void {
-    const fullName = this.signupFullName().trim();
-    const age = Number(this.signupAge());
-    const mobile = this.signupMobile().trim();
-
-    if (fullName.length < 2) {
-      this.errorMessage.set('Enter your full name (min 2 characters).');
+  continueWithStaffEmail(): void {
+    const value = this.email().trim().toLowerCase();
+    if (!EMAIL_RE.test(value)) {
+      this.errorMessage.set('Enter your bank email address.');
       return;
     }
-    if (!Number.isInteger(age) || age < 1 || age > 120) {
-      this.errorMessage.set('Enter a valid age (1-120).');
-      return;
-    }
-    if (!/^[6-9]\d{9}$/.test(mobile)) {
-      this.errorMessage.set('Enter a valid 10-digit Indian mobile number (starts with 6-9).');
-      return;
-    }
-    const branchCode = this.signupBranchCode();
-    if (branchCode === null) {
-      this.errorMessage.set(BRANCH_REQUIRED);
-      return;
-    }
-
+    this.email.set(value);
     this.errorMessage.set(null);
     this.submitting.set(true);
-    this.auth.signup({ full_name: fullName, age, mobile, email: this.email(), branch_code: branchCode }).subscribe({
+    this.auth.requestOtp(value).subscribe({
       next: () => {
         this.submitting.set(false);
-        this.step.set('otp');
+        this.otp.set('');
+        this.step.set('staff-otp');
       },
-      error: (err) => {
-        this.submitting.set(false);
-        this.errorMessage.set(this.extractErrorMessage(err));
-        if (err?.status === 400 && /email already exists/i.test(err?.error?.detail ?? '')) this.step.set('start');
-      },
+      error: (err) => this.fail(err),
     });
   }
 
-  verifyOtp(): void {
+  verifyStaffOtp(): void {
     const code = this.otp().trim();
     if (!/^\d{6}$/.test(code)) {
       this.errorMessage.set('Enter the 6-digit code sent to your email.');
@@ -326,18 +255,68 @@ export class AccountPage implements OnDestroy {
     }
     this.errorMessage.set(null);
     this.submitting.set(true);
-    this.auth.verifyOtp(this.email(), code, this.phoneProof()).subscribe({
+    this.auth.verifyOtp(this.email(), code).subscribe({
       next: (res) => {
         this.submitting.set(false);
         this.finishSignIn(res.role);
       },
-      error: (err) => {
-        this.submitting.set(false);
-        this.errorMessage.set(this.extractErrorMessage(err));
-      },
+      error: (err) => this.fail(err),
     });
   }
 
+  // ------------------------------------------------------------------ signed in: add email later
+  startAddEmail(): void {
+    this.errorMessage.set(null);
+    this.emailMessage.set(null);
+    this.newEmail.set(this.currentUser()?.pendingEmail ?? '');
+    this.emailCodeSent.set(false);
+    this.otp.set('');
+    this.addingEmail.set(true);
+  }
+
+  cancelAddEmail(): void {
+    this.addingEmail.set(false);
+    this.errorMessage.set(null);
+  }
+
+  sendEmailCode(): void {
+    const value = this.newEmail().trim().toLowerCase();
+    if (!EMAIL_RE.test(value)) {
+      this.errorMessage.set('Enter a valid email address.');
+      return;
+    }
+    this.errorMessage.set(null);
+    this.submitting.set(true);
+    this.auth.addEmail(value).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.newEmail.set(value);
+        this.emailCodeSent.set(true);
+      },
+      error: (err) => this.fail(err),
+    });
+  }
+
+  verifyEmailCode(): void {
+    const code = this.otp().trim();
+    if (!/^\d{6}$/.test(code)) {
+      this.errorMessage.set('Enter the 6-digit code sent to your email.');
+      return;
+    }
+    this.errorMessage.set(null);
+    this.submitting.set(true);
+    this.auth.verifyEmail(code).subscribe({
+      next: (user) => {
+        this.submitting.set(false);
+        this.addingEmail.set(false);
+        this.otp.set('');
+        this.emailMessage.set(`${user.email} is verified and added to your account.`);
+      },
+      error: (err) => this.fail(err),
+    });
+  }
+
+  // ------------------------------------------------------------------ signed in: change branch
   startBranchChange(): void {
     this.errorMessage.set(null);
     this.branchMessage.set(null);
@@ -376,6 +355,31 @@ export class AccountPage implements OnDestroy {
     });
   }
 
+  // ------------------------------------------------------------------ shared
+  private finishSignIn(role: UserRole | null): void {
+    this.isOpen.set(false);
+    this.resetFlow();
+    this.router.navigateByUrl(isManagerRole(role ?? undefined) ? '/manager' : '/');
+  }
+
+  private fail(err: { status?: number; error?: { detail?: string } }): void {
+    this.submitting.set(false);
+    this.errorMessage.set(this.extractErrorMessage(err));
+  }
+
+  private startResendCountdown(seconds: number): void {
+    clearInterval(this.resendTimer);
+    this.resendIn.set(seconds);
+    this.resendTimer = setInterval(() => {
+      this.resendIn.update((s) => Math.max(0, s - 1));
+      if (this.resendIn() === 0) clearInterval(this.resendTimer);
+    }, 1000);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.resendTimer);
+  }
+
   startOver(): void {
     this.errorMessage.set(null);
     this.resetFlow();
@@ -383,18 +387,16 @@ export class AccountPage implements OnDestroy {
 
   private resetFlow(): void {
     this.step.set('start');
-    this.identifier.set('');
+    this.mobileInput.set('');
     this.email.set('');
     this.otp.set('');
     this.mobile.set('');
     this.phoneProof.set(null);
-    this.emailHint.set(null);
-    this.signupEmail.set('');
     this.resendIn.set(0);
     clearInterval(this.resendTimer);
-    this.signupFullName.set('');
+    this.firstName.set('');
+    this.lastName.set('');
     this.signupAge.set('');
-    this.signupMobile.set('');
     this.signupBranchCode.set(null);
   }
 
@@ -452,6 +454,8 @@ export class AccountPage implements OnDestroy {
     this.auth.logout();
     this.changingBranch.set(false);
     this.branchMessage.set(null);
+    this.addingEmail.set(false);
+    this.emailMessage.set(null);
     this.resetFlow();
   }
 }

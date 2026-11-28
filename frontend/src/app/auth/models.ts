@@ -2,7 +2,15 @@ export type UserRole = 'customer' | 'manager' | 'super_manager';
 
 export interface AuthUser {
   username: string;
+  /** How the site addresses the person: their first name (falls back to username for staff). */
+  displayName: string;
   role: UserRole;
+  mobile: string | null;
+  mobileVerified: boolean;
+  email: string | null;
+  emailVerified: boolean;
+  /** An email being added, waiting for its code. */
+  pendingEmail: string | null;
   /** Customer: their chosen branch. Manager: the branch they manage. Super manager: null. */
   branchCode: number | null;
   branchName: string | null;
@@ -13,6 +21,7 @@ export interface TokenResponse {
   token_type: string;
   role: UserRole;
   username: string;
+  display_name: string | null;
   branch_code: number | null;
   branch_name: string | null;
 }
@@ -21,9 +30,14 @@ export interface UserOut {
   id: number;
   username: string;
   full_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  display_name: string | null;
   age: number | null;
   mobile: string | null;
   email: string | null;
+  email_verified: boolean;
+  pending_email: string | null;
   role: UserRole;
   branch_code: number | null;
   branch_name: string | null;
@@ -37,21 +51,12 @@ export interface BranchChangeResult extends UserOut {
   moved_callback_requests: number;
 }
 
-export interface SignupPayload {
-  full_name: string;
-  age: number;
-  mobile: string;
-  email: string;
-  branch_code: number;
-}
-
 /** Backend reply to the phone sign-in steps (see /auth/phone/* in backend/main.py). */
 export interface PhoneAuthResult {
-  /** signed_in: token fields set · confirm_email: number is on an existing email account, a code was
-   *  emailed to email_hint · new: show phone signup · verify_email: signup email needs its code. */
-  status: 'signed_in' | 'confirm_email' | 'new' | 'verify_email';
+  /** signed_in: token fields set · new: first sign-in, show the name/age/branch form. */
+  status: 'signed_in' | 'new';
   phone_proof: string | null;
-  email_hint: string | null;
+  display_name: string | null;
   access_token: string | null;
   role: UserRole | null;
   username: string | null;
@@ -61,8 +66,8 @@ export interface PhoneAuthResult {
 
 export interface PhoneSignupPayload {
   phone_proof: string;
-  full_name: string;
+  first_name: string;
+  last_name: string;
   age: number;
   branch_code: number;
-  email: string | null;
 }

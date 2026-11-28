@@ -183,9 +183,10 @@ To stop either one, click into its window and press `Ctrl + C`.
 
 ## Logging in
 
-- Click **Sign in** at the top of the page and enter your **email address or mobile number**, then click **Continue**.
-  - **Mobile number**: a code arrives by SMS — enter it. A new number gets a short form (name, age, branch, email optional). If the number is already on an account you created by email, you'll also be asked for the code we email to that account, once, to link them; after that the mobile signs you straight in. You can ask for a new SMS code after 60 seconds, up to 5 a day.
-  - Bank staff (branch managers, super managers) always sign in with their **email**.
+- Click **Sign in** at the top of the page, enter your **mobile number** and click **Continue**. A code arrives by SMS — enter it and you're in. You can ask for a new code after 60 seconds, up to 5 a day.
+  - **First time?** You'll be asked for your **first name, last name, age** and **branch**. The site then greets you by your first name.
+  - **Email (optional):** add it any time from your account (click your name at the top → **Add email** → enter the code we email you). Email doesn't sign you in — your mobile number does.
+  - **Bank staff** (branch managers, super managers): click **Bank staff? Sign in with email** and use your bank email.
   - **New email**: you'll be asked for your full name, age, mobile number and **branch**, then a code is sent to that email — enter it and click **Verify & Sign in**. If your browser asks to use your location, allowing it lists the nearest branches first (your location stays in your browser). The **📍 Map** link shows the chosen branch on Google Maps.
   - **Email you've used before**: a code is sent straight away — enter it and click **Verify & Sign in**.
 - Use the **☀️ Light / 🌙 Dark** button at the top right to switch the website's look; your browser remembers the choice.

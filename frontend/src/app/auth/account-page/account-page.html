@@ -1,7 +1,7 @@
 <section class="account">
   <button type="button" class="account__header" (click)="toggle()">
     @if (isLoggedIn()) {
-      <span>Account: {{ currentUser()?.username }} ({{ roleLabel(currentUser()?.role) }}{{ currentUser()?.branchName ? ' · ' + currentUser()?.branchName : '' }})</span>
+      <span>Account: {{ greeting() }} ({{ roleLabel(currentUser()?.role) }}{{ currentUser()?.branchName ? ' · ' + currentUser()?.branchName : '' }})</span>
     } @else {
       <span>Sign in</span>
     }
@@ -11,8 +11,58 @@
   @if (isOpen()) {
     <div class="account__panel">
       @if (isLoggedIn()) {
-        <p>You're signed in as <strong>{{ currentUser()?.username }}</strong>.</p>
+        <p class="hello">Hello, <strong>{{ greeting() }}</strong> 👋</p>
+
         @if (currentUser()?.role === 'customer') {
+          <div class="detail-line">
+            <span>Mobile: <strong>+91 {{ formattedUserMobile() ?? '—' }}</strong></span>
+            @if (currentUser()?.mobileVerified) {
+              <span class="tag tag--ok">verified</span>
+            }
+          </div>
+
+          <!-- Email: optional, added and verified any time after signing in. -->
+          @if (addingEmail()) {
+            <div class="form-row">
+              <label for="add-email">Email address</label>
+              <input
+                id="add-email"
+                type="email"
+                class="text-input"
+                placeholder="you@example.com"
+                [disabled]="emailCodeSent()"
+                [ngModel]="newEmail()"
+                (ngModelChange)="newEmail.set($event)"
+              />
+            </div>
+            @if (!emailCodeSent()) {
+              <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="sendEmailCode()">
+                {{ submitting() ? 'Sending…' : 'Send code' }}
+              </button>
+            } @else {
+              <p class="account__intro">Enter the 6-digit code we sent to <strong>{{ newEmail() }}</strong>.</p>
+              <ng-container *ngTemplateOutlet="codeInput; context: { $implicit: verifyEmailCode.bind(this) }"></ng-container>
+              <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="verifyEmailCode()">
+                {{ submitting() ? 'Verifying…' : 'Verify email' }}
+              </button>
+            }
+            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="cancelAddEmail()">Cancel</button>
+          } @else {
+            <div class="detail-line">
+              @if (currentUser()?.email && currentUser()?.emailVerified) {
+                <span>Email: <strong>{{ currentUser()?.email }}</strong></span>
+                <span class="tag tag--ok">verified</span>
+                <button type="button" class="btn btn--ghost btn--small" (click)="startAddEmail()">Change</button>
+              } @else {
+                <span>Email: <span class="muted">not added</span></span>
+                <button type="button" class="btn btn--ghost btn--small" (click)="startAddEmail()">Add email</button>
+              }
+            </div>
+          }
+          @if (emailMessage(); as msg) {
+            <div class="banner banner--success" role="status">{{ msg }}</div>
+          }
+
           @if (changingBranch()) {
             <p class="account__intro">Choose your new branch. Your loan and deposit applications will be handled there from now on.</p>
             <ng-container *ngTemplateOutlet="branchPicker"></ng-container>
@@ -21,7 +71,7 @@
             </button>
             <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="cancelBranchChange()">Cancel</button>
           } @else {
-            <div class="my-branch">
+            <div class="detail-line">
               <span>Your branch: <strong>{{ currentUser()?.branchName ?? 'not chosen' }}{{ currentUser()?.branchCode ? ' (' + currentUser()?.branchCode + ')' : '' }}</strong></span>
               <button type="button" class="btn btn--ghost btn--small" (click)="startBranchChange()">Change branch</button>
             </div>
@@ -31,69 +81,25 @@
           }
         }
         <button type="button" class="btn btn--ghost" (click)="logout()">Sign out</button>
-        @if (errorMessage(); as msg) {
-          <div class="banner banner--error" role="alert">{{ msg }}</div>
-        }
       } @else {
         @switch (step()) {
           @case ('start') {
-            <p class="account__intro">
-              Enter your <strong>email</strong> or <strong>mobile number</strong> — we'll send a one-time code to sign in
-              (or to create an account if you're new).
-            </p>
+            <p class="account__intro">Enter your <strong>mobile number</strong> — we'll send a one-time code by SMS to sign in (or to create your account if you're new).</p>
             <input
-              id="signin-id"
-              type="text"
-              autocomplete="username"
-              placeholder="you@example.com or 98765 43210"
+              id="signin-mobile"
+              type="tel"
+              inputmode="tel"
+              autocomplete="tel"
+              placeholder="98765 43210"
               class="text-input"
-              [ngModel]="identifier()"
-              (ngModelChange)="identifier.set($event)"
-              (keyup.enter)="continueWithIdentifier()"
+              [ngModel]="mobileInput()"
+              (ngModelChange)="mobileInput.set($event)"
+              (keyup.enter)="continueWithMobile()"
             />
-            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="continueWithIdentifier()">
+            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="continueWithMobile()">
               {{ submitting() ? 'Sending…' : 'Continue' }}
             </button>
-            <p class="field-note">Bank staff: please sign in with your email address.</p>
-          }
-
-          @case ('signup') {
-            <p class="account__intro">
-              We don't have an account for <strong>{{ email() }}</strong> yet — tell us a bit about yourself and we'll send a code to verify it.
-            </p>
-            <div class="form-row">
-              <label for="su-name">Full Name</label>
-              <input id="su-name" type="text" class="text-input" [ngModel]="signupFullName()" (ngModelChange)="signupFullName.set($event)" />
-            </div>
-            <div class="form-row">
-              <label for="su-age">Age</label>
-              <input id="su-age" type="number" class="text-input" min="1" max="120" [ngModel]="signupAge()" (ngModelChange)="signupAge.set($event)" />
-            </div>
-            <div class="form-row">
-              <label for="su-mobile">Mobile Number</label>
-              <input
-                id="su-mobile"
-                type="tel"
-                placeholder="10-digit mobile number"
-                class="text-input"
-                [ngModel]="signupMobile()"
-                (ngModelChange)="signupMobile.set($event)"
-              />
-            </div>
-            <ng-container *ngTemplateOutlet="branchPicker"></ng-container>
-            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="submitSignup()">
-              {{ submitting() ? 'Sending…' : 'Create account & send code' }}
-            </button>
-            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different email or number</button>
-          }
-
-          @case ('otp') {
-            <p class="account__intro">Enter the 6-digit code sent to <strong>{{ email() }}</strong>.</p>
-            <ng-container *ngTemplateOutlet="codeInput; context: { $implicit: verifyOtp.bind(this) }"></ng-container>
-            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="verifyOtp()">
-              {{ submitting() ? 'Verifying…' : 'Verify & Sign in' }}
-            </button>
-            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different email or number</button>
+            <button type="button" class="link-btn" (click)="showStaffSignIn()">Bank staff? Sign in with email</button>
           }
 
           @case ('phone-otp') {
@@ -105,55 +111,65 @@
             <button type="button" class="btn btn--ghost" [disabled]="submitting() || resendIn() > 0" (click)="resendPhoneCode()">
               {{ resendIn() > 0 ? 'Resend code in ' + resendIn() + 's' : 'Resend code' }}
             </button>
-            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different email or number</button>
-          }
-
-          @case ('link') {
-            <p class="account__intro">
-              <strong>+91 {{ formattedMobile() }}</strong> is verified, and it's on an existing account. To confirm the account is yours,
-              enter the code we just emailed to <strong>{{ emailHint() }}</strong>.
-            </p>
-            <ng-container *ngTemplateOutlet="codeInput; context: { $implicit: linkPhone.bind(this) }"></ng-container>
-            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="linkPhone()">
-              {{ submitting() ? 'Verifying…' : 'Confirm & Sign in' }}
-            </button>
-            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different email or number</button>
+            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different number</button>
           }
 
           @case ('phone-signup') {
             <p class="account__intro">
-              <strong>+91 {{ formattedMobile() }}</strong> is verified. You're new here — tell us a bit about yourself to finish.
+              <strong>+91 {{ formattedMobile() }}</strong> is verified. Welcome! Tell us a little about yourself to finish.
             </p>
-            <div class="form-row">
-              <label for="ps-name">Full Name</label>
-              <input id="ps-name" type="text" class="text-input" [ngModel]="signupFullName()" (ngModelChange)="signupFullName.set($event)" />
+            <div class="form-split">
+              <div class="form-row">
+                <label for="ps-first">First Name</label>
+                <input id="ps-first" type="text" class="text-input" autocomplete="given-name" [ngModel]="firstName()" (ngModelChange)="firstName.set($event)" />
+              </div>
+              <div class="form-row">
+                <label for="ps-last">Last Name</label>
+                <input id="ps-last" type="text" class="text-input" autocomplete="family-name" [ngModel]="lastName()" (ngModelChange)="lastName.set($event)" />
+              </div>
             </div>
             <div class="form-row">
               <label for="ps-age">Age</label>
               <input id="ps-age" type="number" class="text-input" min="1" max="120" [ngModel]="signupAge()" (ngModelChange)="signupAge.set($event)" />
             </div>
-            <div class="form-row">
-              <label for="ps-email">Email <span class="optional">(optional)</span></label>
-              <input
-                id="ps-email"
-                type="email"
-                placeholder="you@example.com"
-                class="text-input"
-                [ngModel]="signupEmail()"
-                (ngModelChange)="signupEmail.set($event)"
-              />
-              <span class="field-note">Add one to also sign in by email. We'll send it a code to check it's yours.</span>
-            </div>
             <ng-container *ngTemplateOutlet="branchPicker"></ng-container>
+            <p class="field-note">You can add your email later from your account.</p>
             <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="submitPhoneSignup()">
               {{ submitting() ? 'Creating…' : 'Create account' }}
             </button>
-            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different email or number</button>
+            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Use a different number</button>
+          }
+
+          @case ('staff') {
+            <p class="account__intro">Bank staff (branch managers and super managers): enter your <strong>bank email</strong>.</p>
+            <input
+              id="signin-email"
+              type="email"
+              autocomplete="username"
+              placeholder="you@dccbvzm.org"
+              class="text-input"
+              [ngModel]="email()"
+              (ngModelChange)="email.set($event)"
+              (keyup.enter)="continueWithStaffEmail()"
+            />
+            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="continueWithStaffEmail()">
+              {{ submitting() ? 'Sending…' : 'Send code' }}
+            </button>
+            <button type="button" class="link-btn" (click)="startOver()">Customer? Sign in with your mobile number</button>
+          }
+
+          @case ('staff-otp') {
+            <p class="account__intro">Enter the 6-digit code sent to <strong>{{ email() }}</strong>.</p>
+            <ng-container *ngTemplateOutlet="codeInput; context: { $implicit: verifyStaffOtp.bind(this) }"></ng-container>
+            <button type="button" class="btn btn--primary" [disabled]="submitting()" (click)="verifyStaffOtp()">
+              {{ submitting() ? 'Verifying…' : 'Verify & Sign in' }}
+            </button>
+            <button type="button" class="btn btn--ghost" [disabled]="submitting()" (click)="startOver()">Back</button>
           }
         }
-        @if (errorMessage(); as msg) {
-          <div class="banner banner--error" role="alert">{{ msg }}</div>
-        }
+      }
+      @if (errorMessage(); as msg) {
+        <div class="banner banner--error" role="alert">{{ msg }}</div>
       }
     </div>
   }

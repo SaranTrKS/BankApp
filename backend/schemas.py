@@ -10,9 +10,14 @@ class UserOut(BaseModel):
     id: int
     username: str
     full_name: str | None
+    first_name: str | None = None
+    last_name: str | None = None
+    display_name: str | None = None
     age: int | None
     mobile: str | None
     email: str | None
+    email_verified: bool = False
+    pending_email: str | None = None
     role: str
     branch_code: int | None
     branch_name: str | None
@@ -42,14 +47,6 @@ class BranchOut(BaseModel):
     approx: bool
 
 
-class SignupRequest(BaseModel):
-    full_name: str = Field(min_length=2, max_length=120)
-    age: int = Field(ge=1, le=120)
-    mobile: str = Field(pattern=r"^[6-9]\d{9}$")
-    email: EmailStr
-    branch_code: int
-
-
 class RequestOtpRequest(BaseModel):
     email: EmailStr
 
@@ -57,8 +54,14 @@ class RequestOtpRequest(BaseModel):
 class VerifyOtpRequest(BaseModel):
     email: EmailStr
     otp: str = Field(pattern=r"^\d{6}$")
-    # Set when this email code finishes a phone signup: marks the mobile verified too.
-    phone_proof: str | None = None
+
+
+class EmailAddRequest(BaseModel):
+    email: EmailStr
+
+
+class EmailVerifyRequest(BaseModel):
+    otp: str = Field(pattern=r"^\d{6}$")
 
 
 class PhoneStartRequest(BaseModel):
@@ -69,27 +72,20 @@ class PhoneVerifyRequest(BaseModel):
     id_token: str = Field(min_length=10, max_length=4096)
 
 
-class PhoneLinkRequest(BaseModel):
-    phone_proof: str
-    otp: str = Field(pattern=r"^\d{6}$")
-
-
 class PhoneSignupRequest(BaseModel):
     phone_proof: str
-    full_name: str = Field(min_length=2, max_length=120)
+    first_name: str = Field(min_length=1, max_length=60)
+    last_name: str = Field(min_length=1, max_length=60)
     age: int = Field(ge=1, le=120)
     branch_code: int
-    email: EmailStr | None = None
 
 
 class PhoneAuthResult(BaseModel):
-    """status: "signed_in" (token fields set) | "confirm_email" (number is on an existing
-    email account: a code was emailed to email_hint) | "new" (show signup) |
-    "verify_email" (signup with email: a code was emailed)."""
+    """status: "signed_in" (token fields set) | "new" (show the first-time signup form)."""
 
     status: str
     phone_proof: str | None = None
-    email_hint: str | None = None
+    display_name: str | None = None
     access_token: str | None = None
     token_type: str = "bearer"
     role: str | None = None
@@ -103,6 +99,7 @@ class Token(BaseModel):
     token_type: str = "bearer"
     role: str
     username: str
+    display_name: str | None = None
     branch_code: int | None = None
     branch_name: str | None = None
 

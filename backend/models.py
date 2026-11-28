@@ -17,6 +17,10 @@ class User(Base):
     # every account gets "" here, which is never checked against anything.
     password_hash = Column(String(200), nullable=False, default="")
     full_name = Column(String(120), nullable=True)
+    # Customers give first + last name at their first (mobile) sign-in; the first name is
+    # how the site addresses them. full_name stays "First Last" for the manager screens.
+    first_name = Column(String(60), nullable=True)
+    last_name = Column(String(60), nullable=True)
     age = Column(Integer, nullable=True)
     mobile = Column(String(15), nullable=True)
     # The login identity. Uniqueness is enforced at the application level (see
@@ -44,6 +48,8 @@ class User(Base):
     # (enforced in main.py and by a partial unique index — see database.py).
     mobile_verified = Column(Boolean, nullable=False, default=False)
     pending_branch_code = Column(Integer, nullable=True)
+    # A customer adding an email later: held here until they enter the code sent to it.
+    pending_email = Column(String(120), nullable=True)
     # Set when a customer moves to another branch (PATCH /auth/me/branch), so the new
     # branch manager can see where they came from.
     previous_branch_code = Column(Integer, nullable=True)
@@ -64,6 +70,15 @@ class User(Base):
     @property
     def branch_name(self) -> str | None:
         return branches.branch_name(self.branch_code)
+
+    @property
+    def display_name(self) -> str:
+        """How the site greets this person: first name, else first word of the full name."""
+        if self.first_name:
+            return self.first_name
+        if self.full_name:
+            return self.full_name.split()[0]
+        return self.username
 
     @property
     def previous_branch_name(self) -> str | None:
