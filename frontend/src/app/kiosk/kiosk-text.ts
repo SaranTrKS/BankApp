@@ -10,7 +10,7 @@ export interface Bilingual {
 
 export const KIOSK_TEXT = {
   welcome: { en: 'Welcome', te: 'స్వాగతం' },
-  tagline: { en: 'Your future, assured', te: 'మీ భవిష్యత్తుకు భరోసా' },
+  tagline: { en: 'Your future assured', te: 'మీ భవిష్యత్తుకు భరోసా' },
   touchToBegin: { en: 'Touch the screen to begin', te: 'ప్రారంభించడానికి స్క్రీన్‌ను తాకండి' },
   howCanWeHelp: { en: 'How can we help you today?', te: 'మేము మీకు ఎలా సహాయపడగలం?' },
   deposits: { en: 'Deposits', te: 'డిపాజిట్లు' },
