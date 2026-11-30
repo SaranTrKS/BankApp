@@ -37,7 +37,7 @@ const HOME_TILES: HomeTile[] = [
   { view: 'deposits', text: KIOSK_TEXT.deposits, hint: 'See how your money grows' },
   { view: 'loans', text: KIOSK_TEXT.loans, hint: 'Farm, gold, home & more' },
   { view: 'children', text: KIOSK_TEXT.children, hint: 'Bala Bhavishyath Nidhi' },
-  { view: 'branches', text: KIOSK_TEXT.branches, hint: '25 branches & directions' },
+  { view: 'branches', text: KIOSK_TEXT.branches, hint: '24 branches & directions' },
 ];
 
 /**

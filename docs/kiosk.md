@@ -18,7 +18,7 @@ A login-free, touch-only version of the site for a touchscreen standing in a bra
 | Our Branches | All 25, Head Office first ("You are here"), then nearest first by straight-line distance. Tap one → a QR code that opens it in Google Maps on the visitor's phone. |
 | Request a call back | Name (on-screen A–Z keyboard), mobile (number pad, max 10 digits), topic if not already known, consent tick box. Then "Thank you" for 8 s and the kiosk resets itself. |
 | Continue on your phone | QR code for the main site, where the visitor can sign in and actually apply. |
-| About the bank | Name, "Since 1916", 25 branches, Head Office. **Address/phone/hours are deliberately left blank** until the bank provides them. |
+| About the bank | Name, "Since 1916", 24 branches, Head Office. **Address/phone/hours are deliberately left blank** until the bank provides them. |
 
 Telugu appears next to English on headings, buttons, the consent line and key messages. **All Telugu text is a first draft and has not been reviewed** — it all lives in `frontend/src/app/kiosk/kiosk-text.ts` so a Telugu speaker can check it in one place.
 
@@ -83,7 +83,7 @@ The Branches tile reuses the full-screen `fields.webp`. The emoji icons on home 
 **Backend** (`backend/main.py`, model `CallbackRequest`, table `callback_requests` — created automatically on startup):
 
 - `POST /callback-requests` — **public**, no login. Body: `full_name`, `mobile` (Indian 10-digit, starts 6–9), `interest_type` (`deposit` | `loan` | `general`), optional `interest_ref` / `interest_label` / `amount`, `branch_code`, `consent` (must be true), `website` (honeypot). Always stored with `source="kiosk"`, `status="new"`.
-- `GET /manager/callback-requests[?status=new|contacted]` — managers only. **Branch-scoped server-side**: a branch manager sees only their branch; super managers see all. Head Office requests are therefore seen by the three super managers only.
+- `GET /manager/callback-requests[?status=new|contacted]` — managers only. **Branch-scoped server-side**: a branch manager sees only their branch; super managers see all. Head Office requests are seen by the H.O branch manager (`vzm216@dccbvzm.org`, since 2026-11-30) and the three super managers.
 - `PATCH /manager/callback-requests/{id}` `{status: "new" | "contacted"}` — records `contacted_at` and who did it; "Re-open" clears them. Another branch's request returns **404** (not 403), so its existence isn't revealed.
 
 **Spam protection** (the form has no login):

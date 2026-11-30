@@ -8,8 +8,13 @@ lat/lng with a real map pin and set approx=False whenever exact locations are
 known.
 
 Branch 201's email (the Head Office) is a super manager (see manager_config.py),
-so it does not act as a single-branch manager — Head Office customers are seen
-by super managers only.
+so it does not act as a single-branch manager. Head Office customers are managed by
+vzm216@dccbvzm.org (extra_manager_emails) and seen by the super managers too.
+
+There are 24 branches. The scanned list also had "216 Vizianagaram" — the same branch
+as the Head Office counted twice (same town and coordinates); merged into 201 on
+2026-11-30, its email kept as the H.O branch manager. Old rows using code 216 are moved
+to 201 by database.run_migrations().
 """
 
 from dataclasses import dataclass
@@ -23,10 +28,12 @@ class Branch:
     lat: float
     lng: float
     approx: bool = True
+    # More emails that sign in as this branch's manager (besides `email`).
+    extra_manager_emails: tuple[str, ...] = ()
 
 
 BRANCHES: list[Branch] = [
-    Branch(201, "Vizianagaram (H.O)", "vzmco201@dccbvzm.org", 18.1141, 83.4114),
+    Branch(201, "Vizianagaram (H.O)", "vzmco201@dccbvzm.org", 18.1141, 83.4114, extra_manager_emails=("vzm216@dccbvzm.org",)),
     Branch(202, "Bobbili", "bbl202@dccbvzm.org", 18.5748, 83.3523),
     Branch(203, "Cheepurupalli", "cpp203@dccbvzm.org", 18.3100, 83.5665),
     Branch(204, "Gajapathinagaram", "gpm204@dccbvzm.org", 18.2810, 83.3339),
@@ -41,8 +48,6 @@ BRANCHES: list[Branch] = [
     Branch(213, "Seethanagaram", "snr213@dccbvzm.org", 18.6576, 83.3761),
     Branch(214, "Therlam", "tlm214@dccbvzm.org", 18.4867, 83.5042),
     Branch(215, "V.T.Agraharam", "vta215@dccbvzm.org", 18.0854, 83.3870),
-    # Same town as the Head Office; shares its approximate coordinates.
-    Branch(216, "Vizianagaram", "vzm216@dccbvzm.org", 18.1141, 83.4114),
     Branch(217, "Balijipeta", "blp217@dccbvzm.org", 18.6129, 83.5302),
     Branch(218, "Gurla", "grl218@dccbvzm.org", 18.2118, 83.4658),
     Branch(219, "Ramabhadrapuram", "rbp219@dccbvzm.org", 18.4971, 83.2794),
@@ -56,7 +61,12 @@ BRANCHES: list[Branch] = [
 ]
 
 BRANCHES_BY_CODE: dict[int, Branch] = {b.code: b for b in BRANCHES}
-BRANCH_BY_EMAIL: dict[str, Branch] = {b.email.lower(): b for b in BRANCHES}
+BRANCH_BY_EMAIL: dict[str, Branch] = {
+    email.lower(): b for b in BRANCHES for email in (b.email, *b.extra_manager_emails)
+}
+
+# Codes that no longer exist -> the branch they were merged into.
+MERGED_BRANCH_CODES: dict[int, int] = {216: 201}
 
 
 def branch_name(code: int | None) -> str | None:

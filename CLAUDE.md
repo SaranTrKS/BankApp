@@ -1,6 +1,6 @@
 # BankApp
 
-Sample banking web app for **DCCB-VZM** (District Co-operative Central Bank, Vizianagaram, Andhra Pradesh). Three features: (1) a public-facing **deposit scheme calculator**, (2) a **loan application intake** form, (3) **email-OTP accounts + a dedicated bank-manager page** (`/manager`) that ties the two together, organised by **DCCB-VZM's 25 branches** with three roles (customer / branch manager / super manager), plus (4) a login-free **touchscreen kiosk** (`/kiosk`) for the Head Office that collects call-back requests. All three are implemented; Feature 3's login mechanism has changed three times (password → Google Sign-In on 2026-09-23 → phone OTP via Firebase on 2026-11-03 → email OTP via Brevo on 2026-11-05, see below) and needs a Brevo account configured before login will actually work.
+Sample banking web app for **DCCB-VZM** (District Co-operative Central Bank, Vizianagaram, Andhra Pradesh). Three features: (1) a public-facing **deposit scheme calculator**, (2) a **loan application intake** form, (3) **email-OTP accounts + a dedicated bank-manager page** (`/manager`) that ties the two together, organised by **DCCB-VZM's 24 branches** with three roles (customer / branch manager / super manager), plus (4) a login-free **touchscreen kiosk** (`/kiosk`) for the Head Office that collects call-back requests. All three are implemented; Feature 3's login mechanism has changed three times (password → Google Sign-In on 2026-09-23 → phone OTP via Firebase on 2026-11-03 → email OTP via Brevo on 2026-11-05, see below) and needs a Brevo account configured before login will actually work.
 
 **Status (2026-11-05): features 1–3 are deployed and working live; the kiosk (feature 4) is built and tested** — frontend on Vercel, backend + Postgres on Render, OTP emails delivered via Brevo (verified end-to-end in production). See **Live deployment** below before touching anything deployment-related.
 
@@ -18,7 +18,7 @@ BankApp/
     main.py             FastAPI app: routes, CORS, run_migrations() on startup; POST /auth/signup, /auth/request-otp, /auth/verify-otp issue/check the email OTP and our JWT; GET /branches; _resync_role() assigns customer/manager/super_manager + a manager's branch; /manager/customers is branch-scoped server-side
     auth.py             Our own JWT creation/decoding (HTTPBearer), get_current_user / require_manager (manager or super_manager) / require_super_manager deps — no password logic anymore
     (main.py also)      POST /callback-requests (public, kiosk) + GET/PATCH /manager/callback-requests (branch-scoped); spam guards: honeypot, 3/mobile/day, 60/IP/hour
-    branches.py         The 25 DCCB-VZM branches (code, name, branch-manager email, approximate lat/lng) — single source of truth for branch data, served (minus emails) by GET /branches
+    branches.py         The 24 DCCB-VZM branches (code, name, branch-manager email(s), approximate lat/lng; 216 merged into 201) — single source of truth for branch data, served (minus emails) by GET /branches
     phone_auth.py       Firebase phone sign-in: verify_phone_token() (Firebase ID token -> 10-digit mobile, +91 only) and the 15-min signed "phone proof" carried between phone steps
     email_service.py    send_otp_email() — posts to Brevo's transactional-email API (requests, no SDK); logs Brevo's error body ("Brevo rejected the send (401): ...") so failures are diagnosable from Render's logs
     manager_config.py   BREVO_API_KEY (read from the BREVO_API_KEY env var — never hardcoded) + FROM_EMAIL + FROM_NAME + SUPER_MANAGER_EMAILS — edit this file to configure email sign-in and super managers (branch managers come from branches.py; see docs/auth-and-manager.md)
@@ -81,7 +81,7 @@ BankApp/
     auth-and-manager.md     Auth design: email-OTP (Brevo) flow, signup-then-verify ordering, manager-by-email allowlist, RBAC, security caveats
     deployment.md           How to deploy: frontend on Vercel, backend on Render, step-by-step
     kiosk.md                Kiosk mode: screens, reset/no-links rules, call-back API + spam guards, Chrome kiosk-mode setup, what to change where
-    branches.md             Reference data: DCCB-VZM's 25 branches (name, code, email), transcribed from Documents/*.png. Not used by any feature yet
+    branches.md             Reference data: DCCB-VZM's 24 branches (name, code, email, coordinates), transcribed from Documents/*.png; mirrors backend/branches.py
   Documents/                Source files: braches_1.png, branches_2.png (branch list scans); DCCB_LOGO.jpg (official bank logo, original)
   README.md              Beginner-friendly install (git/Python/Node/Angular) + setup + run instructions
   render.yaml             Render Blueprint: bankapp-db (free Postgres) + bankapp-backend web service and its env vars (see docs/deployment.md)
@@ -123,9 +123,10 @@ Full spec, research on real DCCB loan categories, and implementation status live
 Full design lives in **[docs/auth-and-manager.md](docs/auth-and-manager.md)**.
 
 **Branches and roles (added 2026-11-05):**
-- **customer** — picks a home branch (required) at signup. The dropdown lists all 25 branches, nearest first when the browser shares its location, with a "📍 Map" link.
+- **customer** — picks a home branch (required) at signup. The dropdown lists all 24 branches, nearest first when the browser shares its location, with a "📍 Map" link.
 - **manager** — any branch email in `backend/branches.py` (codes 202–225). Sees only customers of their own branch. Signs in with just email + OTP (no signup form: `request-otp` auto-creates staff accounts).
-- **super_manager** — `SUPER_MANAGER_EMAILS` in `manager_config.py`: `saranravali@gmail.com`, `nivineeru228@gmail.com`, `vzmco201@dccbvzm.org` (the Head Office, branch 201 — so H.O customers are seen by super managers only). Sees every branch, with a filter.
+- **super_manager** — `SUPER_MANAGER_EMAILS` in `manager_config.py`: `saranravali@gmail.com`, `nivineeru228@gmail.com`, `vzmco201@dccbvzm.org` (the Head Office, branch 201). Sees every branch, with a filter.
+- **Head Office (201) branch manager:** `vzm216@dccbvzm.org` (via `extra_manager_emails` in `branches.py`). **Changed 2026-11-30:** the scanned list's "216 Vizianagaram" was the Head Office counted twice — 216 was removed (24 branches, not 25), its email became H.O's branch manager, and `run_migrations()` moves any rows still on 216 to 201 (`MERGED_BRANCH_CODES`). Never reintroduce code 216.
 - Branch scoping is enforced **server-side** in `GET /manager/customers`; the dashboard's filter is only a view. `GET /loan-applications` / `GET /deposit-applications` (unscoped lists) are super-manager only.
 - Customers **can change their branch** in the account panel (`PATCH /auth/me/branch`, since 2026-11-28); their applications follow them (they belong to the customer), kiosk queries follow only on their verified mobile, and the new manager sees "Moved from …". Pre-branch accounts show under "No branch selected" (super managers only).
 - Branch coordinates are **approximate** (town centre from OpenStreetMap) — see docs/branches.md.

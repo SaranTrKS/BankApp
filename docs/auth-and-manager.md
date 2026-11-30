@@ -6,10 +6,20 @@
 
 - Visitors sign in with **any email address** — Gmail, Outlook, a work email, anything. Enter it, get a 6-digit code emailed to you, enter the code, done.
 - If the email has never been seen before, a short signup step (full name, age, mobile) runs first — then the same code-by-email step verifies it and creates the account.
-- Every customer belongs to one of DCCB-VZM's **25 branches**, chosen at signup from a dropdown sorted nearest-first.
+- Every customer belongs to one of DCCB-VZM's **24 branches**, chosen at signup from a dropdown sorted nearest-first.
 - Three roles, decided from the email at every sign-in: **customer**, **branch manager** (a branch email in `backend/branches.py`) and **super manager** (`SUPER_MANAGER_EMAILS` in `backend/manager_config.py`). See "Change (2026-11-05, later)" below.
 - Managers get a genuinely **separate page** (route `/manager`, not just a dropdown mixed into the customer page) listing customers with age/mobile/email/branch and any loans/deposits they've applied for, expandable per customer. A branch manager sees only their branch; a super manager sees all branches with a filter.
 - Regular customers cannot see the manager page or other users' applications (route-guarded client-side, and 403'd server-side).
+
+## Change (2026-11-30): 24 branches — 216 merged into the Head Office (201)
+
+**What the user asked for:** "25 branches are mentioned in the UI... it's not 25, it's only 24, Vizianagaram branch is counted twice." Asked what to do with branch 216's email, they chose: make it the H.O's branch manager.
+
+- `backend/branches.py`: branch **216 "Vizianagaram" removed** (it was the Head Office, 201, listed twice — same town, same coordinates). `GET /branches` returns 24.
+- `Branch.extra_manager_emails`: 201 has `("vzm216@dccbvzm.org",)`, so **vzm216 signs in as the branch manager of 201** and sees H.O customers, call-back requests and call log. `vzmco201` is still a super manager (the super-manager check runs first). The 3 super managers still see everyone.
+- Data: `run_migrations()` moves any `branch_code` / `previous_branch_code` still on 216 to 201 (users, callback_requests, customer_contacts) via `MERGED_BRANCH_CODES = {216: 201}`; a "move" between 201 and 216 is cleared (it wasn't a move). Idempotent; runs on every start. Signup, branch change and kiosk queries with 216 are refused like any unknown code.
+- UI: "25" → "24" in the home hero, kiosk About stat and kiosk Branches tile hint (the kiosk Branches list counts itself).
+- **Verified:** 22 new backend checks (migration on seeded 216 rows incl. idempotency; /branches 24 with one Vizianagaram; vzm216 = manager of 201 seeing H.O customers + kiosk queries and not Bobbili's; vzmco201 still super; 216 refused at signup / branch change / kiosk); mobile-first (28), branch-change (20) and call-log (20) suites re-run green; migration on a copy of the local DB; frontend build.
 
 ## Change (2026-11-29): customers sign in with mobile only; first + last name; email later
 
@@ -107,7 +117,7 @@ The Head Office kiosk (`/kiosk`, see docs/kiosk.md) lets visitors leave a name +
 **What the user asked for:** a branch dropdown at signup listing DCCB-VZM's 25 branches (from the scanned list in `Documents/`, see docs/branches.md); each branch's email is that branch's manager; three super managers see every branch; customers who pick a branch are shown to that branch's manager. Then: show each branch's distance from the visitor's current location, with a map link.
 
 **Decisions confirmed with the user before building:**
-1. Super managers: `saranravali@gmail.com`, `nivineeru228@gmail.com`, `vzmco201@dccbvzm.org`. The last is the Head Office (branch 201) email, so branch 201 has **no** single-branch manager; its customers are seen by super managers only.
+1. Super managers: `saranravali@gmail.com`, `nivineeru228@gmail.com`, `vzmco201@dccbvzm.org`. The last is the Head Office (branch 201) email, so it is a super manager rather than 201's branch manager. *(Since 2026-11-30, `vzm216@dccbvzm.org` is 201's branch manager — see the change below.)*
 2. Customers can't change their branch after signup (no profile-edit page exists). **Superseded 2026-11-28:** customers can now change it — see above.
 3. Customers who signed up before branches existed have `branch_code = NULL`; super managers see them under "No branch selected", branch managers never see them.
 4. Applications belong to a branch through their customer; `LoanApplication`/`DepositApplication` have no branch column of their own.
@@ -144,7 +154,7 @@ All comparisons use lowercased emails (signup/request-otp already lowercase the 
 - `branches/` (new): `Branch` type, `BranchService.getBranches()` (one request, `shareReplay`), `distance.ts` (haversine km + Google Maps URL).
 - `account-page` signup step: required **Branch** `<select>`, labels like "Nellimarla (208) — ~6.4 km". On entering the signup step it calls `navigator.geolocation.getCurrentPosition` (8s timeout, low accuracy, 10-min cache). Allowed → sorted nearest first with "Sorted nearest first…" note; blocked/unsupported/timeout → code order with "Allow location access…" note. Signup never waits on location. **The visitor's location is never sent to the server.** Choosing a branch shows a "📍 Map: <branch>" link (new tab). Missing branch → "Choose your branch." banner, cleared as soon as a branch is chosen. Account header shows "(customer · Bobbili)", "(branch manager · Bobbili)" or "(super manager)".
 - `AuthUser` gains `branchCode`/`branchName`; `UserRole` gains `'super_manager'`; `AuthService.isManager` is true for both manager roles (so `managerGuard` and the home-page redirect needed no change) and there's a new `isSuperManager`.
-- `manager-dashboard`: branch manager heading "Manager Dashboard — Bobbili (202)", own customers only, no Branch column. Super manager: "Manager Dashboard — All Branches", Branch column, and a filter (All / each of the 25 branches / "No branch selected" if any) whose labels carry per-branch counts ("Bobbili (202) — 4 customers, 2 applied"). Stats cards follow the filter.
+- `manager-dashboard`: branch manager heading "Manager Dashboard — Bobbili (202)", own customers only, no Branch column. Super manager: "Manager Dashboard — All Branches", Branch column, and a filter (All / each of the 24 branches / "No branch selected" if any) whose labels carry per-branch counts ("Bobbili (202) — 4 customers, 2 applied"). Stats cards follow the filter.
 
 ### Verified (2026-11-05)
 

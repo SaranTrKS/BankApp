@@ -14,7 +14,7 @@ import { KIOSK_TEXT } from '../kiosk-text';
       </div>
       <div class="stats">
         <div class="stat"><strong>1916</strong><span>Serving since</span></div>
-        <div class="stat"><strong>25</strong><span>Branches</span></div>
+        <div class="stat"><strong>24</strong><span>Branches</span></div>
         <div class="stat"><strong>8+</strong><span>Deposit schemes</span></div>
       </div>
       <div class="about__card">

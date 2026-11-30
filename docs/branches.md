@@ -2,16 +2,18 @@
 
 Branch list for DCCB-VZM (District Co-operative Central Bank, Vizianagaram), transcribed from the scanned source images in [`Documents/braches_1.png`](../Documents/braches_1.png) (rows 1-16) and [`Documents/branches_2.png`](../Documents/branches_2.png) (rows 17-25). Added 2026-11-05.
 
+**24 branches, not 25 (2026-11-30).** The scanned list's row 16, "216 Vizianagaram" (`vzm216@dccbvzm.org`), is the Head Office counted twice — same town, same coordinates. It was removed from the app; `vzm216@dccbvzm.org` is now the **branch manager of 201** (`extra_manager_emails`), and old rows on code 216 are moved to 201 at startup. Sno below keeps the scanned numbering so rows match the images.
+
 **Status (2026-11-05): in use.** The app's copy of this data is `backend/branches.py` — that file, not this table, is the source of truth; edit it there and update this table to match. It drives:
 - the required **Branch** dropdown at customer signup (via `GET /branches`, which leaves out the emails), sorted nearest-first using the coordinates below;
-- **branch managers**: each email below (except 201) signs in as the manager of that branch and sees only its customers;
+- **branch managers**: each email below (except 201's `vzmco201`) signs in as the manager of that branch and sees only its customers; for 201 that is `vzm216@dccbvzm.org`;
 - **super managers**: 201's email (`vzmco201`, Head Office) is one of the three super managers. See docs/auth-and-manager.md.
 
 Email pattern: a short branch abbreviation plus the branch code, at `@dccbvzm.org`. Head office is the exception (`vzmco201`).
 
 | Sno | Branch | Code | Email | Lat, Lng (approx.) |
 |---|---|---|---|---|
-| 1 | Vizianagaram (H.O) | 201 | vzmco201@dccbvzm.org | 18.1141, 83.4114 |
+| 1 | Vizianagaram (H.O) | 201 | vzmco201@dccbvzm.org (super manager); branch manager: vzm216@dccbvzm.org | 18.1141, 83.4114 |
 | 2 | Bobbili | 202 | bbl202@dccbvzm.org | 18.5748, 83.3523 |
 | 3 | Cheepurupalli | 203 | cpp203@dccbvzm.org | 18.3100, 83.5665 |
 | 4 | Gajapathinagaram | 204 | gpm204@dccbvzm.org | 18.2810, 83.3339 |
@@ -26,7 +28,7 @@ Email pattern: a short branch abbreviation plus the branch code, at `@dccbvzm.or
 | 13 | Seethanagaram | 213 | snr213@dccbvzm.org | 18.6576, 83.3761 |
 | 14 | Therlam | 214 | tlm214@dccbvzm.org | 18.4867, 83.5042 |
 | 15 | V.T.Agraharam | 215 | vta215@dccbvzm.org | 18.0854, 83.3870 |
-| 16 | Vizianagaram | 216 | vzm216@dccbvzm.org | 18.1141, 83.4114 (same as H.O) |
+| ~~16~~ | ~~Vizianagaram~~ | ~~216~~ | merged into 201 (2026-11-30) | — |
 | 17 | Balijipeta | 217 | blp217@dccbvzm.org | 18.6129, 83.5302 |
 | 18 | Gurla | 218 | grl218@dccbvzm.org | 18.2118, 83.4658 |
 | 19 | Ramabhadrapuram | 219 | rbp219@dccbvzm.org | 18.4971, 83.2794 |
@@ -41,9 +43,9 @@ Email pattern: a short branch abbreviation plus the branch code, at `@dccbvzm.or
 
 Looked up on 2026-11-05 from OpenStreetMap (Nominatim) by town/locality name, so each is the **town centre, not the branch building** — every branch has `approx=True` in `branches.py`. Fine for "nearest first" sorting; distances are shown as "~" values.
 
-- Name clashes fixed by hand: Cheepurupalli and Gajapathinagaram first matched same-named villages in other districts, and Seethanagaram's first match was in East Godavari. All 25 now sit inside Vizianagaram / Parvathipuram Manyam districts (lat 17.9–18.9, lng 83.1–83.6).
+- Name clashes fixed by hand: Cheepurupalli and Gajapathinagaram first matched same-named villages in other districts, and Seethanagaram's first match was in East Godavari. All of them sit inside Vizianagaram / Parvathipuram Manyam districts (lat 17.9–18.9, lng 83.1–83.6).
 - V.T.Agraharam is a locality inside Vizianagaram town (Vontitadi Agraharam).
-- 216 shares the H.O's coordinates; 224 is the Dattirajeru mandal centre (OSM has no point for the village itself).
+- 224 is the Dattirajeru mandal centre (OSM has no point for the village itself).
 - **To make a branch exact:** open the branch in Google Maps, right-click its pin, copy the two numbers into that branch's `lat`/`lng` in `backend/branches.py`, set `approx=False`, and update this table.
 
 Distance in the signup dropdown is straight-line (haversine), computed in the browser from the visitor's location, which is never sent to the server. The "📍 Map" link is a plain Google Maps URL (no API key).

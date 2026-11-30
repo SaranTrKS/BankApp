@@ -3,6 +3,8 @@ import os
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from branches import MERGED_BRANCH_CODES
+
 # Falls back to a local SQLite file for development. In production, set DATABASE_URL
 # to a Postgres connection string so data survives redeploys — see docs/deployment.md.
 SQLALCHEMY_DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./bankapp.db")
@@ -84,6 +86,28 @@ def run_migrations() -> None:
         if column not in existing_columns:
             with engine.begin() as conn:
                 conn.execute(text(ddl))
+    # Branch 216 was the Head Office counted twice: move anything still on it to 201.
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    branch_columns = [
+        (table, column)
+        for table, column in (
+            ("users", "branch_code"),
+            ("users", "previous_branch_code"),
+            ("callback_requests", "branch_code"),
+            ("customer_contacts", "branch_code"),
+        )
+        if table in tables and column in {c["name"] for c in inspector.get_columns(table)}
+    ]
+    with engine.begin() as conn:
+        for old, new in MERGED_BRANCH_CODES.items():
+            for table, column in branch_columns:
+                conn.execute(text(f"UPDATE {table} SET {column} = :new WHERE {column} = :old"), {"new": new, "old": old})
+        # A customer who "moved" between the two halves of the same branch didn't really move.
+        if ("users", "previous_branch_code") in branch_columns:
+            conn.execute(
+                text("UPDATE users SET previous_branch_code = NULL, branch_changed_at = NULL WHERE previous_branch_code = branch_code")
+            )
     # Older accounts only have full_name: split it once so they can be greeted by first name.
     with engine.begin() as conn:
         rows = conn.execute(text("SELECT id, full_name FROM users WHERE first_name IS NULL AND full_name IS NOT NULL")).fetchall()
