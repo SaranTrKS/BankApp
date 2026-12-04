@@ -11,6 +11,15 @@
 - Managers get a genuinely **separate page** (route `/manager`, not just a dropdown mixed into the customer page) listing customers with age/mobile/email/branch and any loans/deposits they've applied for, expandable per customer. A branch manager sees only their branch; a super manager sees all branches with a filter.
 - Regular customers cannot see the manager page or other users' applications (route-guarded client-side, and 403'd server-side).
 
+## Change (2026-12-04): faster SMS code on a sleeping backend
+
+**What the user reported:** "Firebase mobile OTP is taking too long."
+
+- **Cause (measured):** the live backend answered `/health` in **42 s** on the first request, then 0.3 s. Render's free tier sleeps after ~15 idle minutes. Sending a code first calls our `/auth/phone/start` (60 s / 5-a-day limits), and only then asks Firebase for the SMS, so the first sign-in after a quiet spell waited for the whole wake-up. Firebase/reCAPTCHA were also loaded only after that answer. SMS delivery time itself (carrier) is outside the app.
+- **Fixes (frontend only):** `wakeBackend()` in `app.ts` pings `/health` on every page load (site and kiosk); `PhoneAuthService.prepare()` loads Firebase and renders the invisible reCAPTCHA as soon as the sign-in panel opens; if sending still takes >5 s, the panel says "Waking up the server — this can take up to a minute the first time." The backend check still runs before the SMS is sent (limits unchanged).
+- **Not done (user's call):** keeping the backend awake permanently needs either Render's paid Starter plan (always on) or an external uptime pinger hitting `/health` every ~10 minutes.
+- **Verified:** 11 browser checks against a local backend with real Firebase test numbers (ping on `/` and `/kiosk`, Firebase loading starts on panel open, hint after 5 s with a simulated 8 s backend and gone once the code is sent, code verifies end-to-end, warm backend → code box in 1.4 s with no hint, no page errors).
+
 ## Change (2026-11-30): 24 branches — 216 merged into the Head Office (201)
 
 **What the user asked for:** "25 branches are mentioned in the UI... it's not 25, it's only 24, Vizianagaram branch is counted twice." Asked what to do with branch 216's email, they chose: make it the H.O's branch manager.

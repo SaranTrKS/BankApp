@@ -168,6 +168,9 @@
           }
         }
       }
+      @if (slowHint()) {
+        <p class="account__intro slow-hint" role="status">Waking up the server — this can take up to a minute the first time. Please keep this page open.</p>
+      }
       @if (errorMessage(); as msg) {
         <div class="banner banner--error" role="alert">{{ msg }}</div>
       }

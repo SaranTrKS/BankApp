@@ -39,7 +39,7 @@ BankApp/
       home-page/                                 Wraps deposit-schemes-page + loan-application-page; redirects a manager to /manager if they land here
       auth/
         models.ts, auth.service.ts, auth.interceptor.ts, manager.guard.ts
-        phone-auth.service.ts                     Lazy-loaded Firebase phone sign-in (invisible reCAPTCHA, send/confirm code, returns ID token; Firebase session signed out at once)
+        phone-auth.service.ts                     Lazy-loaded Firebase phone sign-in (invisible reCAPTCHA, send/confirm code, returns ID token; Firebase session signed out at once). prepare() preloads Firebase + reCAPTCHA when the sign-in panel opens; the panel shows a "Waking up the server" hint if sending takes >5 s
         auth.service.ts re-verifies any localStorage-restored token via GET /auth/me before trusting it (verifying signal + whenReady() promise) — see docs/auth-and-manager.md
         account-page/                            "Sign in" dropdown: customers enter their mobile number -> SMS OTP -> signed in, or (first time) First name / Last name / Age / Branch; "Bank staff? Sign in with email" -> email OTP. Signed in: "Hello, <first name>", mobile, optional email (Add email -> code -> verified), branch (Change branch); signup has a required Branch dropdown sorted nearest-first via browser geolocation (location never leaves the browser) + a "📍 Map" Google Maps link; shows sign-out when signed in; navigates by role after login
       branches/
@@ -163,7 +163,7 @@ Full step-by-step guide in **[docs/deployment.md](docs/deployment.md)**: fronten
 |---|---|---|
 | Code | GitHub `SaranTrKS/BankApp`, branch `main` | Every push to `main` auto-redeploys both Vercel and Render. |
 | Frontend | Vercel, root directory `frontend/` → **`https://dccb-vzm-bank.vercel.app`** (stable domain, added 2026-11-05 under the project's Settings → Domains) | Static Angular build. **Has no env vars and needs none** — never put secrets here (anything in the frontend ships to every browser). Calls the backend at the URL in `frontend/src/environments/environment.prod.ts`. |
-| Backend | Render web service `bankapp-backend` → `https://bankapp-backend-nboo.onrender.com` | Python 3.14 on Render, `rootDir: backend`. Free tier: sleeps when idle, first request can take 30-60s. `/health` returns `{"status":"ok"}`. |
+| Backend | Render web service `bankapp-backend` → `https://bankapp-backend-nboo.onrender.com` | Python 3.14 on Render, `rootDir: backend`. Free tier: sleeps after ~15 idle minutes, first request then takes 30-60s (measured 42 s on 2026-12-04). `/health` returns `{"status":"ok"}`. **Since 2026-12-04 the frontend pings `/health` on every page load (`wakeBackend()` in `app.ts`)** so it is usually awake before anyone asks for an SMS code; keep that ping. |
 | Database | Render Postgres `bankapp-db` (free) | Wired into the backend as `DATABASE_URL` by the Blueprint. **Recreated empty on 2026-11-05** after the first free DB expired; **expect it to expire again ~2026-12-05.** Recovery steps in docs/deployment.md. |
 | Email | Brevo transactional API | Sender `FROM_EMAIL` in `manager_config.py`. |
 

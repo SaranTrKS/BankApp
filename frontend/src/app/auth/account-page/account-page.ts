@@ -107,8 +107,13 @@ export class AccountPage implements OnDestroy {
     return m ? `${m.slice(0, 5)} ${m.slice(5)}` : null;
   });
 
+  /** Shown when sending the SMS code takes a while (usually the backend waking up). */
+  slowHint = signal(false);
+  private slowTimer?: ReturnType<typeof setTimeout>;
+
   toggle(): void {
     this.isOpen.update((v) => !v);
+    if (this.isOpen() && !this.isLoggedIn()) this.phoneAuth.prepare();
   }
 
   // ------------------------------------------------------------------ customers: mobile
@@ -129,6 +134,8 @@ export class AccountPage implements OnDestroy {
   private sendPhoneCode(): void {
     this.errorMessage.set(null);
     this.submitting.set(true);
+    this.phoneAuth.prepare();
+    this.startSlowHint();
     this.auth.phoneStart(this.mobile()).subscribe({
       next: async (res) => {
         try {
@@ -140,10 +147,12 @@ export class AccountPage implements OnDestroy {
           this.errorMessage.set((e as Error).message);
         } finally {
           this.submitting.set(false);
+          this.stopSlowHint();
         }
       },
       error: (err) => {
         this.submitting.set(false);
+        this.stopSlowHint();
         const wait = Number(err?.headers?.get?.('Retry-After'));
         if (err?.status === 429 && wait > 0 && this.step() === 'phone-otp') this.startResendCountdown(wait);
         this.errorMessage.set(this.extractErrorMessage(err));
@@ -376,7 +385,18 @@ export class AccountPage implements OnDestroy {
     }, 1000);
   }
 
+  private startSlowHint(): void {
+    this.stopSlowHint();
+    this.slowTimer = setTimeout(() => this.slowHint.set(true), 5000);
+  }
+
+  private stopSlowHint(): void {
+    clearTimeout(this.slowTimer);
+    this.slowHint.set(false);
+  }
+
   ngOnDestroy(): void {
+    clearTimeout(this.slowTimer);
     clearInterval(this.resendTimer);
   }
 

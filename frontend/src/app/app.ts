@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AccountPage } from './auth/account-page/account-page';
 import { AuthService } from './auth/auth.service';
+import { environment } from '../environments/environment';
 import { ThankYouDialog } from './shared/thank-you/thank-you-dialog';
 import { ThemeService } from './shared/theme.service';
 
@@ -35,6 +36,23 @@ export class App {
   useDark = computed(() => !this.isManagerPage() && this.theme.isDark());
   /** The photo banner is shown on the customer home page only. */
   isHome = computed(() => this.url().split(/[?#]/)[0] === '/');
+
+  constructor() {
+    wakeBackend();
+  }
+}
+
+/**
+ * The backend (Render free tier) sleeps after ~15 idle minutes and takes 40-60 s to wake.
+ * Ping it as soon as the site or kiosk loads, so it is usually awake by the time someone
+ * asks for an SMS code or submits a form. Fire-and-forget; failures don't matter.
+ */
+function wakeBackend(): void {
+  try {
+    fetch(`${environment.apiBase}/health`, { cache: 'no-store' }).catch(() => undefined);
+  } catch {
+    // fetch unavailable — nothing to do
+  }
 }
 
 function isKioskUrl(url: string): boolean {

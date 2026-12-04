@@ -19,6 +19,20 @@ export class PhoneAuthService {
   private verifier?: RecaptchaVerifier;
   private confirmation?: ConfirmationResult;
 
+  /**
+   * Start loading Firebase and the invisible reCAPTCHA in the background (called when the
+   * sign-in panel opens), so sending the code doesn't wait for them. Safe to call repeatedly.
+   */
+  prepare(): void {
+    this.load()
+      .then(({ auth, fb }) => {
+        if (this.verifier) return;
+        this.verifier = new fb.RecaptchaVerifier(auth, invisibleContainer(), { size: 'invisible' });
+        return this.verifier.render();
+      })
+      .catch(() => this.resetVerifier()); // sendCode() will try again and report any error
+  }
+
   /** Ask Firebase to text a code to +91 `mobile` (10 digits). */
   async sendCode(mobile: string): Promise<void> {
     const { auth, fb } = await this.load();
